@@ -1,0 +1,14 @@
+{
+  "name": "noeros-cli",
+  "private": true,
+  "type": "module",
+  "description": "Local terminal UI for the Noeros agent",
+  "license": "MIT",
+  "scripts": {
+    "build:phrona": "node native/phrona/build.mjs",
+    "build:obscura": "cargo build --locked --release --manifest-path native/obscura/Cargo.toml -p z1-obscura"
+  },
+  "dependencies": {
+    "playwright": "1.66.0-alpha-2026-11-18"
+  }
+}

@@ -1,0 +1,18 @@
+# runtime data
+runs.db*
+modules/
+proposals/
+# The workspace-local state a run writes (journal, spilled tool output).
+.noeros/
+.z1/
+*.log
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
