@@ -1,0 +1,27 @@
+{
+  "name": "@noeros/agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "dependencies": {
+    "@noeros/graph": "workspace:*",
+    "@noeros/node": "workspace:*",
+    "@noeros/nodes": "workspace:*",
+    "@noeros/prompt": "workspace:*",
+    "@noeros/runtime": "workspace:*",
+    "@noeros/template": "workspace:*"
+  }
+}

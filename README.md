@@ -1,26 +1,12 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-night.svg">
-    <img src="assets/banner-light.svg" alt="z1 sdk — everything is a module" width="100%">
-  </picture>
-</p>
+# Noeros SDK
 
-<p align="center">
-  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-0b0b0b?style=flat-square"></a>
-  <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A524.9-0b0b0b?style=flat-square">
-  <img alt="status" src="https://img.shields.io/badge/status-early-0b0b0b?style=flat-square">
-</p>
+The SDK workspace is under `noeros/`, and its packages use `@noeros/*`.
+Saved graphs keep their original `z1.*` node IDs. New local state uses
+`.noeros/`. Existing `.z1/` data moves when the runtime opens it.
 
-<p align="center">
-  <strong>A modular agent SDK where everything is a node.</strong><br>
-  Journaled graph runtime · branch memory · sandboxed modules · headless server · canvas
-</p>
+## What is Noeros SDK?
 
----
-
-## What is z1?
-
-z1 is an agent runtime built as a **graph of executable nodes** instead of a chat
+Noeros is an agent runtime built as a **graph of executable nodes** instead of a chat
 loop. A model provider, a tool call, filesystem access, the prompt itself, and the
 agent loop are all modules with declared inputs and outputs. A workflow is
 assembled, not prompted.
@@ -80,42 +66,42 @@ Requires **Node.js 24.9+** and **pnpm 11**.
 
 ```bash
 pnpm install
-pnpm -C z1 build                 # typecheck every package
-pnpm -C z1 test                  # 690 tests
+pnpm -C noeros build                 # typecheck every package
+pnpm -C noeros test
 
 # run the agent loop with the deterministic mock model
-pnpm z1 run --template agent.loop --message '[[tool:echo]] hi'
+pnpm noeros run --template agent.loop --message '[[tool:echo]] hi'
 
 # canvas from one process
-pnpm z1:canvas:build
-pnpm z1 studio
+pnpm noeros:canvas:build
+pnpm noeros studio
 ```
 
 ## Providers
 
-z1 talks to any OpenAI-compatible `/chat/completions` endpoint. A run selects a
+Noeros talks to any OpenAI-compatible `/chat/completions` endpoint. A run selects a
 model as `--model <provider>/<model>`; without `--live` it uses the mock.
 
 ```bash
 # OpenAI
 export OPENAI_API_KEY=sk-...
-pnpm z1 run --template agent.loop --live \
+pnpm noeros run --template agent.loop --live \
   --model openai/gpt-4.1-mini --message 'hello'
 
 # a local server (Ollama, vLLM, LM Studio): override the base URL
 export OPENAI_API_KEY=local
 export Z1_OPENAI_BASE_URL=http://127.0.0.1:11434/v1
-pnpm z1 run --template agent.loop --live \
+pnpm noeros run --template agent.loop --live \
   --model openai/qwen3 --message 'hello'
 
 # River is just another OpenAI-compatible endpoint
 export RIVER_API_KEY=...
-pnpm z1 run --template agent.loop --live \
+pnpm noeros run --template agent.loop --live \
   --model river/deepseek-ai/DeepSeek-V4.1-Flash --message 'hello'
 ```
 
 The model string is passed through, so use any model your key can access. A new
-provider is data, not code — add it to `z1.config.json`:
+provider is data, not code — add it to `noeros.config.json` (existing `z1.config.json` files still work):
 
 ```json
 {
@@ -137,15 +123,15 @@ base URL. Rate limits are retried with backoff; tune the budget with
 
 | Command | What it does |
 | --- | --- |
-| `z1 run --template <id>` | run a graph template without a graph file |
-| `z1 run <graph.json>` | run a graph document |
-| `z1 tree` / `z1 fork` | inspect the run tree, fork a branch |
-| `z1 memory context <run>` | print the branch-tree context envelope |
-| `z1 module propose/approve/list` | review and install executable modules |
-| `z1 cassette export <run>` | turn a recorded run into a replayable file |
-| `z1 eval <cases.json>` | run a task suite and report pass rate, steps, tokens |
-| `z1 serve` | headless WebSocket server |
-| `z1 studio` | server + built canvas in one process |
+| `noeros run --template <id>` | run a graph template without a graph file |
+| `noeros run <graph.json>` | run a graph document |
+| `noeros tree` / `noeros fork` | inspect the run tree, fork a branch |
+| `noeros memory context <run>` | print the branch-tree context envelope |
+| `noeros module propose/approve/list` | review and install executable modules |
+| `noeros cassette export <run>` | turn a recorded run into a replayable file |
+| `noeros eval <cases.json>` | run a task suite and report pass rate, steps, tokens |
+| `noeros serve` | headless WebSocket server |
+| `noeros studio` | server + built canvas in one process |
 
 ## Measuring a change
 
@@ -154,12 +140,12 @@ the journal's blob table and the event keeps the hash). That makes a run
 replayable and a change measurable:
 
 ```bash
-z1 run --template agent.loop --message "..."        # journaled as usual
-z1 cassette export <runId> -o case.jsonl            # portable, no keys
-z1 eval z1/examples/eval/smoke.json --cassette case.jsonl --json
+noeros run --template agent.loop --message "..."        # journaled as usual
+noeros cassette export <runId> -o case.jsonl            # portable, no keys
+noeros eval noeros/examples/eval/smoke.json --cassette case.jsonl --json
 ```
 
-`z1 eval` runs each case through the real `run` path in its own directory and
+`noeros eval` runs each case through the real `run` path in its own directory and
 reports status, loop steps, tool calls and errors, tokens and wall time. It has
 no model-based judge: assertions are `outputContains`, `outputMatches`, file
 contents, a command's exit code, and step/tool-error budgets. `Z1_RECORD_LLM`
@@ -196,36 +182,34 @@ so a fork inside a loop replays only the earlier iterations.
 
 | Path | Contents |
 | --- | --- |
-| `z1/packages/node`, `graph`, `runtime` | the kernel: contract, document, executor |
-| `z1/packages/nodes` | core, flow, llm, tool and prompt nodes |
-| `z1/packages/prompt` | sections, role presets, stacking and hashing |
-| `z1/packages/journal` | SQLite run journal, forks, blobs |
-| `z1/packages/memory`, `agent` | branch context and the agent loop as a graph |
-| `z1/packages/module`, `node-host` | executable modules and the worker sandbox |
-| `z1/packages/provider`, `template`, `bootstrap` | providers, templates, one runtime |
-| `z1/packages/protocol`, `server` | JSON-RPC over WebSocket and the headless server |
-| `z1/apps/cli`, `canvas` | the `z1` command and the React Flow canvas |
-| `packages/*`, `apps/*` | the upstream DeepSeek Harness engine |
+| `noeros/packages/node`, `graph`, `runtime` | the kernel: contract, document, executor |
+| `noeros/packages/nodes` | core, flow, llm, tool and prompt nodes |
+| `noeros/packages/prompt` | sections, role presets, stacking and hashing |
+| `noeros/packages/journal` | SQLite run journal, forks, blobs |
+| `noeros/packages/memory`, `agent` | branch context and the agent loop as a graph |
+| `noeros/packages/module`, `node-host` | executable modules and the worker sandbox |
+| `noeros/packages/provider`, `template`, `bootstrap` | providers, templates, one runtime |
+| `noeros/packages/protocol`, `server` | JSON-RPC over WebSocket and the headless server |
+| `noeros/apps/cli`, `canvas` | the `noeros` command and the React Flow canvas |
 
 ## Status
 
 **Early.** The graph engine, journal, resume, approvals, forks, prompt nodes,
-sandboxed modules, server and canvas are implemented and tested (690 tests). The
-upstream engine still builds with its 10 gates.
+sandboxed modules, server and canvas are implemented and tested.
 
 Not in this repository:
 
-- **concrete tools** — they live in a separate `z1-tools` package/repository; the
+- **concrete tools** — they live in a separate `noeros-tools` repository; the
   SDK keeps only the tools service contract and brokered capabilities;
 - **editor integration** — the canvas is a standalone app for now;
 - **OS-level sandboxing** for untrusted modules — Node's permission model is not
-  a network boundary, which is documented in `z1/packages/node-host/README.md`.
+  a network boundary, which is documented in `noeros/packages/node-host/README.md`.
 
 ## Documentation
 
-- [`z1/SPEC.md`](z1/SPEC.md) — node, graph, executor, journal and module contracts
-- [`z1/TASKS.md`](z1/TASKS.md) — what was built, milestone by milestone
-- [`z1/README.md`](z1/README.md) — service modules and the trust boundary
+- [`noeros/SPEC.md`](noeros/SPEC.md) — node, graph, executor, journal and module contracts
+- [`noeros/TASKS.md`](noeros/TASKS.md) — what was built, milestone by milestone
+- [`noeros/README.md`](noeros/README.md) — service modules and the trust boundary
 - [`NOTICE.md`](NOTICE.md) — fork provenance and what changed upstream
 
 ## Licence

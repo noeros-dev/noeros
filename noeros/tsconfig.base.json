@@ -1,0 +1,111 @@
+{
+  "compilerOptions": {
+    "target": "es2024",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "types": [
+      "node"
+    ],
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "composite": true,
+    "incremental": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+    "outDir": "lib",
+    "rootDir": "src",
+    "paths": {
+      "@noeros/graph": [
+        "./packages/graph/src/index.ts"
+      ],
+      "@noeros/node": [
+        "./packages/node/src/index.ts"
+      ],
+      "@noeros/module": [
+        "./packages/module/src/index.ts"
+      ],
+      "@noeros/runtime": [
+        "./packages/runtime/src/index.ts"
+      ],
+      "@noeros/nodes": [
+        "./packages/nodes/src/index.ts"
+      ],
+      "@noeros/agent": [
+        "./packages/agent/src/index.ts"
+      ],
+      "@noeros/subagent": [
+        "./packages/subagent/src/index.ts"
+      ],
+      "@noeros/memory": [
+        "./packages/memory/src/index.ts"
+      ],
+      "@noeros/journal": [
+        "./packages/journal/src/index.ts"
+      ],
+      "@noeros/session": [
+        "./packages/session/src/index.ts"
+      ],
+      "@noeros/protocol": [
+        "./packages/protocol/src/index.ts"
+      ],
+      "@noeros/provider-openai": [
+        "./packages/provider-openai/src/index.ts"
+      ],
+      "@noeros/provider": [
+        "./packages/provider/src/index.ts"
+      ],
+      "@noeros/server": [
+        "./packages/server/src/index.ts"
+      ],
+      "@noeros/bootstrap": [
+        "./packages/bootstrap/src/index.ts"
+      ],
+      "@noeros/node-host": [
+        "./packages/node-host/src/index.ts"
+      ],
+      "@noeros/mcp": [
+        "./packages/mcp/src/index.ts"
+      ],
+      "@noeros/hooks": [
+        "./packages/hooks/src/index.ts"
+      ],
+      "@noeros/skills": [
+        "./packages/skills/src/index.ts"
+      ],
+      "@noeros/prompt": [
+        "./packages/prompt/src/index.ts"
+      ],
+      "@noeros/template": [
+        "./packages/template/src/index.ts"
+      ],
+      "@noeros/env-keys": [
+        "./packages/env-keys/src/index.ts"
+      ],
+      "@noeros/installed-tools": [
+        "./packages/installed-tools/src/index.ts"
+      ],
+      "@noeros/tool-creator": [
+        "./packages/tool-creator/src/index.ts"
+      ],
+      "@noeros/checkpoints": [
+        "./packages/checkpoints/src/index.ts"
+      ],
+      "@noeros/lsp": [
+        "./packages/lsp/src/index.ts"
+      ],
+      "@noeros/cli": [
+        "./apps/cli/src/index.ts"
+      ]
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "@noeros/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "main": "lib/index.js",
+  "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    }
+  },
+  "files": [
+    "lib",
+    "src"
+  ],
+  "dependencies": {
+    "@noeros/bootstrap": "workspace:*",
+    "@noeros/graph": "workspace:*",
+    "@noeros/journal": "workspace:*",
+    "@noeros/memory": "workspace:*",
+    "@noeros/module": "workspace:*",
+    "@noeros/node": "workspace:*",
+    "@noeros/node-host": "workspace:*",
+    "@noeros/nodes": "workspace:*",
+    "@noeros/protocol": "workspace:*",
+    "@noeros/provider": "workspace:*",
+    "@noeros/runtime": "workspace:*",
+    "ws": "^8.21.3",
+    "zod": "4.6.6"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1"
+  }
+}

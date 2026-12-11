@@ -63,7 +63,7 @@ boundary legible rather than absolute.
 
 ## Hardening checklist
 
-- Review the manifest capabilities shown by `z1 module approve` before granting.
+- Review the manifest capabilities shown by `noeros module approve` before granting.
 - Prefer `mode: "worker"` services; use `host` only for code you wrote.
 - Keep module capabilities narrow (`${moduleDir}`, workspace globs, explicit
   commands) instead of `/**` / `*`.

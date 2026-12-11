@@ -6,7 +6,7 @@ apps/desktop/*.p12
 node_modules/
 lib/
 # Example modules keep their source in lib/; only build output is ignored.
-!z1/examples/modules/*/lib/
+!noeros/examples/modules/*/lib/
 *.tsbuildinfo
 pnpm-debug.log
 .pnpm-store/
@@ -55,6 +55,7 @@ native/system/test/bin/
 # Generated company-signed CUA release record.
 /packages/experimental/cua-macos/cua-helper.json
 
-# z1 local run state
+# Noeros local run state
+.noeros/
 .z1/
-z1/apps/*/dist/
+noeros/apps/*/dist/

@@ -1,0 +1,26 @@
+{
+  "dbPath": ".noeros/runs.db",
+  "graphsPath": ".noeros/graphs",
+  "modulesPath": "~/.noeros/modules",
+  "templatesPath": ".noeros/templates",
+  "live": false,
+  "useModules": true,
+  "useMemory": true,
+  "providers": [
+    {
+      "id": "river",
+      "envKey": "RIVER_API_KEY",
+      "baseURL": "https://api.river.ai/v1"
+    },
+    {
+      "id": "openai",
+      "envKey": "OPENAI_API_KEY",
+      "baseURL": "https://api.openai.com/v1"
+    },
+    {
+      "id": "local",
+      "envKey": "LOCAL_API_KEY",
+      "baseURL": "http://127.0.0.1:11434/v1"
+    }
+  ]
+}
