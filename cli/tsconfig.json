@@ -8,17 +8,17 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "typeRoots": ["../noeros-sdk/node_modules/@types"],
+    "typeRoots": ["../node_modules/@types"],
     "paths": {
-      "@noeros/agent": ["../noeros-sdk/noeros/packages/agent/lib/index.d.ts"],
-      "@noeros/bootstrap": ["../noeros-sdk/noeros/packages/bootstrap/lib/index.d.ts"],
-      "@noeros/graph": ["../noeros-sdk/noeros/packages/graph/lib/index.d.ts"],
-      "@noeros/installed-tools": ["../noeros-sdk/noeros/packages/installed-tools/lib/index.d.ts"],
-      "@noeros/mcp": ["../noeros-sdk/noeros/packages/mcp/lib/index.d.ts"],
-      "@noeros/node": ["../noeros-sdk/noeros/packages/node/lib/index.d.ts"],
-      "@noeros/node-host": ["../noeros-sdk/noeros/packages/node-host/lib/index.d.ts"],
-      "@noeros/runtime": ["../noeros-sdk/noeros/packages/runtime/lib/index.d.ts"],
-      "@noeros/subagent": ["../noeros-sdk/noeros/packages/subagent/lib/index.d.ts"]
+      "@noeros/agent": ["../noeros/packages/agent/lib/index.d.ts"],
+      "@noeros/bootstrap": ["../noeros/packages/bootstrap/lib/index.d.ts"],
+      "@noeros/graph": ["../noeros/packages/graph/lib/index.d.ts"],
+      "@noeros/installed-tools": ["../noeros/packages/installed-tools/lib/index.d.ts"],
+      "@noeros/mcp": ["../noeros/packages/mcp/lib/index.d.ts"],
+      "@noeros/node": ["../noeros/packages/node/lib/index.d.ts"],
+      "@noeros/node-host": ["../noeros/packages/node-host/lib/index.d.ts"],
+      "@noeros/runtime": ["../noeros/packages/runtime/lib/index.d.ts"],
+      "@noeros/subagent": ["../noeros/packages/subagent/lib/index.d.ts"]
     }
   },
   "include": ["*.ts"]

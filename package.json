@@ -1,5 +1,5 @@
 {
-  "name": "noeros-sdk",
+  "name": "noeros",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -7,9 +7,10 @@
   "scripts": {
     "build": "pnpm -C noeros build",
     "test": "pnpm -C noeros test",
-    "noeros": "tsx noeros/apps/cli/src/bin.ts",
+    "noeros": "node cli/noeros.mjs",
     "noeros:canvas": "pnpm -C noeros canvas:dev",
-    "noeros:canvas:build": "pnpm -C noeros canvas:build"
+    "noeros:canvas:build": "pnpm -C noeros canvas:build",
+    "build:phrona": "pnpm --filter noeros-cli build:phrona"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

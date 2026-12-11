@@ -4,7 +4,7 @@
 # terminal escapes on stdout. Nothing here touches the real config or DB.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}/node_modules/.bin/tsx"
 CHAT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/chat.ts"
 
 if [ ! -x "$TSX" ]; then

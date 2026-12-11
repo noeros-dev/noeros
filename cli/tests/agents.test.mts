@@ -30,7 +30,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
-import { SqliteJournal } from '../../noeros-sdk/noeros/packages/journal/lib/index.js'
+import { SqliteJournal } from '../../noeros/packages/journal/lib/index.js'
 
 import {
   AgentRegistry,
@@ -421,8 +421,8 @@ try {
 // finished outcome. If the host stops calling `onStart`/`onFinish`, or counts
 // the wrong events, this fails.
 {
-  const { createBuiltinRegistry } = await import('../../noeros-sdk/noeros/packages/nodes/lib/index.js')
-  const { createMockRuntimeServices } = await import('../../noeros-sdk/noeros/packages/runtime/lib/index.js')
+  const { createBuiltinRegistry } = await import('../../noeros/packages/nodes/lib/index.js')
+  const { createMockRuntimeServices } = await import('../../noeros/packages/runtime/lib/index.js')
   const { createSubagentTool } = await import('../sdk.ts')
   const { composeSubagentService } = await import('../subagent-host.ts')
 
@@ -511,8 +511,8 @@ try {
 // row exists immediately (the model's own turn is over), and the outcome lands
 // on that row when the child settles - through `onBackground`, not the call.
 {
-  const { createBuiltinRegistry } = await import('../../noeros-sdk/noeros/packages/nodes/lib/index.js')
-  const { createMockRuntimeServices } = await import('../../noeros-sdk/noeros/packages/runtime/lib/index.js')
+  const { createBuiltinRegistry } = await import('../../noeros/packages/nodes/lib/index.js')
+  const { createMockRuntimeServices } = await import('../../noeros/packages/runtime/lib/index.js')
   const { composeSubagentService } = await import('../subagent-host.ts')
   const { ToolState } = await import('../tool-state.ts')
   const { subagentToolSchema } = await import('../sdk.ts')

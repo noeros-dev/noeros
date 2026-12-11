@@ -4,25 +4,25 @@ Seventeen dependency-free checks: no test framework, no external network, nothin
 installed — and deliberately **not** a full CLI suite. The density pty case
 starts a loopback OpenAI-compatible server in `tests/fake-openai.py`.
 
-Prerequisites: `noeros-sdk` at `~/Projects/noeros-sdk` (or `Z1_SDK_REPO`), Node 24.9+,
+Prerequisites: a built SDK at the Noeros repository root, Node 24.9+,
 `git` for the session smoke, `python3` for the pty checks,
 and for the smokes an installed `com.z1.tools` in
 `${Z1_MODULES_DIR:-$HOME/.noeros/modules}`.
 
 From the repo root:
 ```bash
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/phrona-search.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/tool-state.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/tool-inventory.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/workspace-state.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/session-root.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/project-context.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/language.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/input.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/output.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/width.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/view.test.mts
-~/Projects/noeros-sdk/node_modules/.bin/tsx tests/view-prefs.test.mts
+../node_modules/.bin/tsx tests/phrona-search.test.mts
+../node_modules/.bin/tsx tests/tool-state.test.mts
+../node_modules/.bin/tsx tests/tool-inventory.test.mts
+../node_modules/.bin/tsx tests/workspace-state.test.mts
+../node_modules/.bin/tsx tests/session-root.test.mts
+../node_modules/.bin/tsx tests/project-context.test.mts
+../node_modules/.bin/tsx tests/language.test.mts
+../node_modules/.bin/tsx tests/input.test.mts
+../node_modules/.bin/tsx tests/output.test.mts
+../node_modules/.bin/tsx tests/width.test.mts
+../node_modules/.bin/tsx tests/view.test.mts
+../node_modules/.bin/tsx tests/view-prefs.test.mts
 tests/pipe-smoke.sh
 tests/session-smoke.sh
 tests/clear-wipe.sh

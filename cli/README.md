@@ -1,7 +1,7 @@
 # Noeros CLI
 
 A local terminal UI for the **noeros graph agent**. It is a thin console around
-[`noeros-sdk`](https://github.com/ayzitix/z1-sdk): the SDK provides the agent graph, runtime, tools and
+the SDK in this repository. The SDK provides the agent graph, runtime, tools and
 storage; this repository provides the interactive terminal experience — a pinned
 composer, streamed markdown, slash commands, approvals and a pipeable one-shot
 mode.
@@ -10,7 +10,7 @@ It is **not** the SDK, a package, or a server. There is no build step: `chat.ts`
 is executed directly by `tsx` and imports the SDK from a local checkout.
 
 ```
-noeros-cli/
+cli/
 ├── chat.ts          the CLI: composer, transcript, markdown renderer, commands
 ├── view.ts          pure `/view` formatter: families, groups, compact plate
 ├── view-prefs.ts    the global `/view` preference file
@@ -30,48 +30,23 @@ and signing key live under `~/.noeros/`.
 Working and used daily, but the UI is still under active iteration. See
 [What works](#what-works) and [Still raw](#still-raw) for the honest split.
 
-## Clone
+## Install and launch
 
-Keep the two checkouts side by side; that layout is discovered at runtime, not
-compiled into the source:
+From the Noeros repository root, use Node.js 24.9+ and pnpm:
 
-```bash
-git clone https://github.com/ayzitix/z1-sdk noeros-sdk
-git clone https://github.com/ayzitix/z1-cli noeros-cli
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm noeros --help
 ```
 
-`noeros-cli` finds the SDK through `NOEROS_SDK_REPO`, then a sibling `../noeros-sdk`, then
-`./noeros-sdk` under the current directory. No absolute path is compiled in; a
-checkout moved elsewhere only needs `NOEROS_SDK_REPO` (or the sibling layout).
+For an interactive session, run `pnpm noeros` from the repository root. To
+start in another workspace, run the launcher's absolute path from that workspace:
+`cli/noeros` on POSIX or `noeros.cmd` on Windows. `NOEROS_NODE` overrides the
+Node executable. `NOEROS_SDK_REPO` remains available for SDK development.
 
-## Requirements
-
-- **Node.js 24.9+** (the SDK's `engines` requirement).
-- A **built `noeros-sdk` checkout** containing `noeros/packages/bootstrap`, `agent`,
-  `runtime`, `graph` and the rest, plus `node_modules` and `lib/`
-  (`pnpm install`, then `pnpm build`).
-- **`tsx`**, taken from the SDK checkout's `node_modules/tsx/dist/cli.mjs`.
-- An API key in the environment — `RIVER_API_KEY` (default provider) or
-  `OPENAI_API_KEY`. Keys are read from the environment only; never put them in
-  this repository.
-- The external `~/.local/bin/z1` launcher reads `~/.config/z1/env` if it exists
-  (outside the repo); the repository launchers do not.
-
-## Install / launcher
-
-The repository ships two launchers that resolve the same SDK:
-
-```bash
-bash ./noeros                 # POSIX
-noeros.cmd               # Windows (Node 24 on PATH, or set NOEROS_NODE)
-```
-
-Set `NOEROS_SDK_REPO` when the two checkouts are not siblings:
-
-```powershell
-$env:NOEROS_SDK_REPO = "C:\path\to\noeros-sdk"
-.\noeros.cmd --once "hello"
-```
+For a live model, configure `RIVER_API_KEY` or `OPENAI_API_KEY` in your
+environment as appropriate for the provider.
 
 On Windows, run `noeros.cmd --setup-font` once to install the bundled OpenMono Nerd
 fonts for your account and add the **Noeros (OpenMono)** profile to Windows Terminal.
@@ -82,7 +57,7 @@ The bundle contains the unmodified regular, bold, italic and bold italic
 TrueType fonts from [OpenMono Nerd 1.001](https://github.com/anomalyco/openmono/releases/tag/v1.001).
 The font license is included in [fonts/OFL.txt](fonts/OFL.txt).
 
-You can also run the launcher directly with `node noeros.mjs`.
+You can also run the launcher directly with `node cli/noeros.mjs`.
 
 ## Run
 
@@ -192,7 +167,7 @@ folders by pack name. If the same state exists in both places, it stops
 before overwriting anything and prints the conflicting paths. The old
 `.z1-sessions` marker and checkpoint IDs are still recognized.
 
-The `com.z1.tools@0.5.4` module uses the new state location. Approve that
+The `com.z1.tools@0.5.5` module uses the new state location. Approve that
 version when upgrading an existing module store. Explicit storage overrides
 outside the migrated directory stay where they are.
 
@@ -247,7 +222,7 @@ receive, such as `"examples": [{}, {"format": "unix"}]` for a clock. The creator
 also gives the model writing the code a runnable template and QuickJS API notes.
 
 The manual `noeros tool install <proposalDir>` command is also available. Noeros finds
-the Tool SDK checkout via `NOEROS_TOOL_SDK_PATH`, a sibling `../noeros-tool-sdk`, or
+the Tool SDK checkout via `NOEROS_TOOL_SDK_PATH`, a sibling `../noeros-tool-sdk` relative to the Noeros repository, or
 `./noeros-tool-sdk`.
 
 ```bash
@@ -476,7 +451,7 @@ Branch catalogs are stored under `~/.noeros/worktrees`. The original workspace a
 - Windows is tested for the console with Node 24 and `noeros.cmd`; the SDK's
   symlink-heavy tests still assume a POSIX host.
 - `noeros-cli` is a workspace tool, not a published package: it loads the built
-  `noeros-sdk` checkout and is relocatable through `NOEROS_SDK_REPO`, but it is not
+  SDK packages and is relocatable through `NOEROS_SDK_REPO`, but it is not
   installable from npm.
 - `delete` in `/tools` uninstalls all confirmed versions of a tool in the
   workspace's `.noeros/tools` directory. The original proposal can be used to
@@ -558,7 +533,7 @@ Sixteen dependency-free checks live in `tests/` (no framework, no external
 network; the density pty case uses a loopback OpenAI-compatible server):
 
 ```bash
-SDK="${NOEROS_SDK_REPO:-../noeros-sdk}"
+SDK="${NOEROS_SDK_REPO:-..}"
 for test in tests/*.test.mts; do
   node "$SDK/node_modules/tsx/dist/cli.mjs" --tsconfig tsconfig.runtime.json "$test"
 done

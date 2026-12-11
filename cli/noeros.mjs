@@ -20,13 +20,17 @@ for (const [key, value] of Object.entries(process.env)) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
-const sdk = resolve(process.env['Z1_SDK_REPO']?.trim() || join(here, '..', 'noeros-sdk'))
+const checkout = resolve(here, '..')
+const sdk = resolve(process.env['Z1_SDK_REPO']?.trim() || checkout)
+if (process.env.npm_lifecycle_event === 'noeros' && process.env.INIT_CWD) {
+  process.chdir(process.env.INIT_CWD)
+}
 const tsx = join(sdk, 'node_modules', 'tsx', 'dist', 'cli.mjs')
 const runtimeConfig = join(here, 'tsconfig.runtime.json')
 
 if (!existsSync(tsx)) {
-  console.error(`noeros: noeros-sdk is not installed or not built at ${sdk}`)
-  console.error('    set NOEROS_SDK_REPO to the noeros-sdk root and run: pnpm install && pnpm build')
+  console.error(`noeros: Noeros dependencies are missing at ${sdk}`)
+  console.error('    from the Noeros checkout, run: pnpm install && pnpm build')
   process.exit(1)
 }
 
@@ -58,7 +62,7 @@ const resolveToolSdk = () => {
   const candidates = []
   const explicit = process.env['Z1_TOOL_SDK_PATH']?.trim()
   if (explicit !== undefined && explicit !== '') candidates.push(explicit)
-  candidates.push(resolve(here, '..', 'noeros-tool-sdk'), resolve(process.cwd(), 'noeros-tool-sdk'))
+  candidates.push(resolve(checkout, '..', 'noeros-tool-sdk'), resolve(process.cwd(), 'noeros-tool-sdk'))
   for (const candidate of candidates) {
     if (existsSync(join(candidate, 'dist', 'cli.js'))) return candidate
   }
@@ -110,10 +114,11 @@ const interactive = nodeEntry === undefined && entry === join(here, 'chat.ts') &
   !pass.some((arg) => arg === '--once' || arg === '--help' || arg === '-h')
 
 function launch(restart) {
+  const toolSdk = resolveToolSdk()
   const env = {
     ...process.env,
     Z1_SDK_REPO: sdk,
-    ...(nodeEntry === undefined ? {} : { Z1_TOOL_SDK_PATH: resolveToolSdk() ?? '' }),
+    ...(toolSdk === undefined ? {} : { Z1_TOOL_SDK_PATH: toolSdk }),
   }
   // Only the launcher's IPC can carry the reopen request to a fresh console.
   delete env.Z1_REOPEN_SESSION

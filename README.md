@@ -1,10 +1,23 @@
-# Noeros SDK
+# Noeros
 
-The SDK workspace is under `noeros/`, and its packages use `@noeros/*`.
+The terminal agent lives in `cli/`. The SDK workspace is under `noeros/`,
+and its packages use `@noeros/*`.
 Saved graphs keep their original `z1.*` node IDs. New local state uses
 `.noeros/`. Existing `.z1/` data moves when the runtime opens it.
 
-## What is Noeros SDK?
+## Start the terminal agent
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build
+pnpm noeros
+```
+
+Launch from another working directory with the absolute path to `cli/noeros`
+on POSIX or `noeros.cmd` on Windows. See the [CLI guide](cli/README.md) for
+models, tools, browser setup, and checkpoints.
+
+## What is Noeros?
 
 Noeros is an agent runtime built as a **graph of executable nodes** instead of a chat
 loop. A model provider, a tool call, filesystem access, the prompt itself, and the

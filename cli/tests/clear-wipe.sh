@@ -7,7 +7,7 @@
 # (tests/pty-run.py) and the plain path through a pipe.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}/node_modules/.bin/tsx"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAT="$(cd "$HERE/.." && pwd)/chat.ts"
 PTY="$HERE/pty-run.py"

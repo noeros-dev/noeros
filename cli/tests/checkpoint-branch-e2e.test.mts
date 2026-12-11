@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url'
 
 const launcher = fileURLToPath(new URL('../noeros.mjs', import.meta.url))
 const native = process.env['NOEROS_CHECKPOINT_STORE_BIN'] ?? process.env['Z1_CHECKPOINT_STORE_BIN'] ?? fileURLToPath(new URL(
-  `../../noeros-sdk/noeros/packages/checkpoints/native/target/release/noeros-checkpoint-store${process.platform === 'win32' ? '.exe' : ''}`,
+  `../../noeros/packages/checkpoints/native/target/release/noeros-checkpoint-store${process.platform === 'win32' ? '.exe' : ''}`,
   import.meta.url,
 ))
 

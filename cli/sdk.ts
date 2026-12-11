@@ -1,20 +1,6 @@
 /**
- * The one place noeros-cli finds the noeros SDK.
- *
- * The CLI is a workspace tool, not a published package: it lives next to the
- * SDK instead of depending on it through node_modules. The old source imports
- * named an absolute home directory, which made the checkout unusable anywhere
- * else. This module resolves the checkout at runtime instead:
- *
- *   1. Z1_SDK_REPO
- *   2. a sibling ../noeros-sdk (the `noeros/noeros-sdk` + `noeros/noeros-cli`
- *      layout)
- *   3. a noeros-sdk directory under the current working directory
- *
- * The SDK must be installed and built (`pnpm install`, `pnpm build`);
- * the CLI loads the built lib/ packages so it does not typecheck the SDK on
- * every start. If the checkout moves, set Z1_SDK_REPO or keep the two folders
- * siblings.
+ * Find the built SDK inside the Noeros checkout. NOEROS_SDK_REPO can point to
+ * a separate checkout when developing against a different SDK revision.
  */
 
 import { existsSync } from 'node:fs'
@@ -30,8 +16,8 @@ const here = dirname(fileURLToPath(import.meta.url))
 const candidates = (): string[] => {
   const values = [
     (process.env['NOEROS_SDK_REPO'] ?? process.env['Z1_SDK_REPO'])?.trim(),
-    resolve(here, '..', 'noeros-sdk'),
-    resolve(process.cwd(), 'noeros-sdk'),
+    resolve(here, '..'),
+    resolve(process.cwd()),
   ]
   return values.filter((value): value is string => value !== undefined && value !== '')
 }
@@ -49,8 +35,8 @@ const resolveSdkRoot = (): string => {
   const tried = candidates().map((candidate) => `  ${resolve(candidate)}`).join('\n')
   throw new Error(
     [
-      'noeros-sdk checkout not found or not built (bootstrap and subagent are required).',
-      'Set NOEROS_SDK_REPO to the noeros-sdk root and run:',
+      'Noeros SDK packages are missing or unbuilt (bootstrap and subagent are required).',
+      'From the Noeros checkout, run:',
       '  pnpm install',
       '  pnpm build',
       '',
@@ -73,7 +59,7 @@ export const SDK_ROOT = resolveSdkRoot()
 const resolveToolSdkPath = (): string => {
   const explicit = (process.env['NOEROS_TOOL_SDK_PATH'] ?? process.env['Z1_TOOL_SDK_PATH'])?.trim()
   if (explicit !== undefined && explicit !== '') return explicit
-  const sibling = resolve(here, '..', 'noeros-tool-sdk')
+  const sibling = resolve(here, '..', '..', 'noeros-tool-sdk')
   for (const candidate of [sibling, resolve(process.cwd(), 'noeros-tool-sdk')]) {
     if (existsSync(join(candidate, 'dist', 'index.js'))) {
       process.env['Z1_TOOL_SDK_PATH'] = candidate

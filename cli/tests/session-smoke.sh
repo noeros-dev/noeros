@@ -4,7 +4,7 @@
 # create a session. Nothing here touches the real config, DB or sessions.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}/node_modules/.bin/tsx"
 CHAT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/chat.ts"
 
 if [ ! -x "$TSX" ]; then
@@ -211,7 +211,7 @@ fi
 # timed from a shell, so the guard is driven directly with saveTurn's own calls:
 # append at the generation the handle was read at, clear from "the other
 # process", then re-offer the stale transcript.
-SDK="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}"
+SDK="${Z1_SDK_REPO:-$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)}"
 guard="$tmp/guard"
 mkdir -p "$guard"
 git -C "$guard" init -q
