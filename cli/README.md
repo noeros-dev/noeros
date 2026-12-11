@@ -88,8 +88,8 @@ The main browser stores its profile in `.noeros/browser/profile` in the workspac
 including cookies and site data. Closing Noeros or switching browser modes keeps
 that profile. Subagents use temporary profiles. Noeros defaults Neo's browser
 interface to dark, respects a saved Appearance choice, and requests a dark
-theme from websites. Run `npm ci` in the Noeros CLI checkout to install the
-Playwright library that drives Neo.
+theme from websites. The root workspace install provides the Playwright
+library that drives Neo.
 
 | Action | Arguments and behavior |
 | --- | --- |
