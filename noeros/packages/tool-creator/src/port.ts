@@ -118,6 +118,23 @@ export function createZ2qPort(module: unknown, options: Z2qPortOptions): ToolCre
       return summary
     },
 
+    async prepareExisting(path, call) {
+      const prepareExistingTool = readExport<Z2qPrepareExistingTool>(module, 'prepareExistingTool')
+      const packageToInstall = await prepareExistingTool({ workspace, path, toolsDir })
+      const { name, version, sha256, projectDir, summary } = packageToInstall
+      if (['tool.create', 'tool.install', 'tool.debug', 'tool.kill'].includes(name)) {
+        throw new ToolCreatorError('invalid_request', `"${name}" is reserved for Noeros`)
+      }
+      return {
+        proposal: {
+          name, version, sha256, projectDir, source: 'existing',
+          attempts: 0, history: [], smoke: { ok: true, runs: [] },
+          capabilities: summary, next: 'Confirm installation in the terminal.',
+        },
+        install: () => packageToInstall.install(call.approvedBy),
+      }
+    },
+
     async installProposal(summary, call) {
       const pending = proposals.get(summary)
       if (pending === undefined) {
@@ -179,6 +196,19 @@ type Z2qCreateToolCreator = (options: {
   generate: ToolGenerate
   toolsDir?: string
 }) => Z2qCreator
+
+type Z2qPrepareExistingTool = (options: {
+  workspace: string
+  path: string
+  toolsDir: string
+}) => Promise<{
+  name: string
+  version: string
+  sha256: string
+  projectDir: string
+  summary: { lines: string[]; risk: ToolProposalRisk }
+  install(approvedBy: string): Promise<{ path: string; name: string; version: string }>
+}>
 
 type Z2qInstallTool = (options: {
   toolsDir: string

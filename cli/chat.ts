@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { argv, stdin, stdout } from 'node:process'
+import { setTimeout as scheduleTimeout } from 'node:timers/promises'
 
 import {
   SessionClearedError,
@@ -3856,7 +3857,15 @@ const wakeDeferredSettle = (): void => {
 // and it emits no escape sequences at all.
 const rl = useComposer
   ? undefined
-  : createInterface({ input: stdin, output: stdout, terminal: Boolean(stdin.isTTY) && Boolean(stdout.isTTY) })
+  : createInterface({
+      input: stdin,
+      output: stdout,
+      terminal: Boolean(stdin.isTTY) && Boolean(stdout.isTTY),
+      completer(line: string): [string[], string] {
+        if (!line.startsWith('/')) return [[], line]
+        return [COMMANDS.map((command) => command.name).filter((command) => command.startsWith(line)), line]
+      },
+    })
 
 rl?.on('line', (line) => {
   deliverLine(line)
@@ -4625,7 +4634,7 @@ const runTurn = async (
   const handOff = result.status === 'completed' && launchedThisTurn.length > 0
   let acknowledgement = ''
   if (handOff && autoDeliveryEnabled) {
-    let deadline: ReturnType<typeof setTimeout> | undefined
+    const deadline = new AbortController()
     try {
       const confirmation = await Promise.race([
         handle.services.llm.chat({
@@ -4636,13 +4645,13 @@ const runTurn = async (
           ],
           maxTokens: 80,
         }),
-        new Promise<undefined>(resolve => { deadline = setTimeout(resolve, 4_000) }),
+        scheduleTimeout(4_000, undefined, { signal: deadline.signal }),
       ])
       acknowledgement = sanitizeOutput(confirmation?.message.content ?? '').text.trim()
     } catch (error) {
       debugLog(`background launch acknowledgement failed: ${String(error)}`)
     } finally {
-      clearTimeout(deadline)
+      deadline.abort()
     }
     if (acknowledgement === '') {
       const language = detectLanguage(userRequest)
@@ -5979,11 +5988,6 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
         tail.print(complete)
       }
     }
-  } else if (rl !== undefined) {
-    rl.completer = (line: string) => {
-      if (!line.startsWith('/')) return [[], line]
-      return [COMMANDS.map((command) => command.name).filter((command) => command.startsWith(line)), line]
-    }
   }
 
   let confirming = false
@@ -6115,6 +6119,10 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
         if (currentSession?.meta.id !== sessionId) return false
         const allowed = await confirmConsoleAction('Install this tool and restart Noeros to continue?', () => {
           say(`Install ${literalText(proposal.name)}@${literalText(proposal.version)} in this workspace`)
+          if (proposal.source === 'existing') {
+            say(`  Source: ${literalText(proposal.projectDir.replace(/\p{C}/gu, ' '))}`)
+            say(dim('  The existing package was reviewed. Its tool function has not been run.'))
+          }
           for (const line of proposal.capabilities.lines) say(`  ${literalText(line.replace(/\p{C}/gu, ' '))}`)
           if (proposal.smoke.skipped !== undefined) say(dim('  Runtime samples were skipped because the tool requests permissions.'))
         })
@@ -7224,7 +7232,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       say(`model · ${literalText(modelLabel(model))}`)
       return 'continue'
     },
-    '/sessions': async (raw) => {
+    '/sessions': async (raw): Promise<CommandResult> => {
       await handleSessions(raw)
       return 'continue'
     },
@@ -7232,11 +7240,11 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       handleAgents(raw)
       return 'continue'
     },
-    '/tools': async (raw) => {
+    '/tools': async (raw): Promise<CommandResult> => {
       await handleTools(raw)
       return 'continue'
     },
-    '/web': async (raw) => {
+    '/web': async (raw): Promise<CommandResult> => {
       await handleWeb(raw)
       return 'continue'
     },

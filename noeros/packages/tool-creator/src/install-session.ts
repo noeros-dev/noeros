@@ -10,12 +10,15 @@ export const TOOL_INSTALL_NAME = 'tool.install'
 export const toolInstallSchema: ToolSchema = {
   name: TOOL_INSTALL_NAME,
   description:
-    'Install a proposal returned by tool.create in this chat. Call it when the user wants the tool installed. Noeros shows the tool and its permissions in a confirmation prompt. On approval, a successful install automatically restarts Noeros and reopens the chat. Ask for no separate confirmation in chat. Never use the shell or reboot for this workflow.',
+    'Install an existing Noeros Tool SDK folder in the workspace with {"path":"tools/example"}, or use {"proposalId":"…"} for a proposal returned by tool.create in this chat. An existing folder can contain tool.ts or the built dist/index.js and dist/tool.json. Its original name and version are used. Call it when the user wants the tool installed. Noeros shows the tool and its permissions in a confirmation prompt. On approval, a successful install automatically restarts Noeros and reopens the chat. Ask for no separate confirmation in chat. Never use the shell or reboot for this workflow.',
   parameters: {
     type: 'object',
-    required: ['proposalId'],
     additionalProperties: false,
-    properties: { proposalId: { type: 'string', description: 'The proposalId from tool.create.' } },
+    oneOf: [{ required: ['proposalId'] }, { required: ['path'] }],
+    properties: {
+      proposalId: { type: 'string', description: 'The proposalId from tool.create.' },
+      path: { type: 'string', maxLength: 4096, description: 'An existing tool folder inside the current workspace.' },
+    },
   },
 }
 
@@ -24,7 +27,7 @@ type Pending = { proposal: ToolProposalSummary; install: () => Promise<Installed
 
 export interface ToolInstallSession {
   register(proposal: ToolProposalSummary, install: Pending['install']): string
-  call(args: Json): Promise<Json>
+  call(args: Json, prepareExisting?: (path: string) => Promise<Pending>): Promise<Json>
 }
 
 /** The console owns this state and provides a human-only confirmation channel. */
@@ -40,26 +43,37 @@ export function createToolInstallSession(options: {
       pending.set(id, { proposal, install })
       return id
     },
-    async call(args) {
-      const id = args !== null && typeof args === 'object' && !Array.isArray(args)
-        && Object.keys(args).length === 1 ? args['proposalId'] : undefined
-      if (typeof id !== 'string') {
-        throw new ToolCreatorError('invalid_request', 'tool.install requires only a proposalId from tool.create')
+    async call(args, prepareExisting) {
+      const input = args !== null && typeof args === 'object' && !Array.isArray(args)
+        && Object.keys(args).length === 1 ? args : {}
+      const id = input.proposalId
+      const path = input.path
+      if (typeof id !== 'string' && (typeof path !== 'string' || path.trim() === '' || path.length > 4096)) {
+        throw new ToolCreatorError('invalid_request', 'tool.install requires exactly one of proposalId or path')
       }
-      const selected = pending.get(id)
-      if (selected === undefined) {
+      const proposal = typeof id === 'string' ? pending.get(id) : undefined
+      if (typeof id === 'string' && proposal === undefined) {
         throw new ToolCreatorError('install_failed', 'no pending proposal with that ID in this chat')
       }
       if (installing) return { status: 'busy', text: 'An installation is already in progress.' }
       installing = true
-      pending.delete(id)
       try {
+        let selected: Pending
+        if (typeof id === 'string' && proposal !== undefined) {
+          pending.delete(id)
+          selected = proposal
+        } else {
+          if (prepareExisting === undefined || typeof path !== 'string') {
+            throw new ToolCreatorError('install_failed', 'Installing an existing tool folder is unavailable.')
+          }
+          selected = await prepareExisting(path)
+        }
         if (!(await options.confirm(selected.proposal))) {
           return { status: 'declined', text: 'The user did not approve installation. Ask again only if the user requests it.' }
         }
         const installed = await selected.install()
         options.onInstalled(installed)
-        return { status: 'installed', ...installed, text: 'Installed. Noeros will save this chat and restart.' }
+        return { status: 'installed', ...installed, text: 'Installed. Noeros will save this chat and restart. On resume, verify the installed version with tool.debug and use a suitable sample if the user authorized the tool’s effects.' }
       } finally {
         installing = false
       }

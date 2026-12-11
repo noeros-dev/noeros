@@ -122,7 +122,7 @@ describe('createToolCreatorService', () => {
     expect((await headless.list()).map(schema => schema.name)).not.toContain(TOOL_INSTALL_NAME)
     await expect(headless.call(TOOL_INSTALL_NAME, args)).rejects.toThrow(/interactive host/)
     await expect(otherChat.call(TOOL_INSTALL_NAME, args)).rejects.toThrow(/no pending proposal/)
-    await expect(service.call(TOOL_INSTALL_NAME, { ...args, path: '/other' })).rejects.toThrow(/only a proposalId/)
+    await expect(service.call(TOOL_INSTALL_NAME, { ...args, path: '/other' })).rejects.toThrow(/exactly one of proposalId or path/)
     const installing = service.call(TOOL_INSTALL_NAME, args)
     await expect(service.call(TOOL_INSTALL_NAME, args)).rejects.toThrow(/no pending proposal/)
     expect(port.installs).toHaveLength(0)
@@ -151,6 +151,33 @@ describe('createToolCreatorService', () => {
     expect(await service.call(TOOL_INSTALL_NAME, await draft())).toMatchObject({ status: 'declined' })
     await expect(service.call(TOOL_INSTALL_NAME, await draft())).rejects.toThrow('bundle changed')
     expect(onInstalled).not.toHaveBeenCalled()
+  })
+
+  test('installs an existing package through approval without calling the generator', async () => {
+    const port = fakePort()
+    const install = vi.fn(async () => ({ path: '/installed', name: 'tool.existing', version: '2.0.0' }))
+    const prepareExisting = vi.fn(async () => ({
+      proposal: proposal({ name: 'tool.existing', version: '2.0.0', source: 'existing' }),
+      install,
+    }))
+    const onInstalled = vi.fn()
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    const service = createToolCreatorService({
+      inner: fakeInner([]), workspace: WORKSPACE, port: { ...port, prepareExisting },
+      installSession: createToolInstallSession({ confirm, onInstalled }),
+    })
+    const args = { path: 'tools/example' }
+    expect(await service.call(TOOL_INSTALL_NAME, args)).toMatchObject({ status: 'declined' })
+    expect(install).not.toHaveBeenCalled()
+    expect(onInstalled).not.toHaveBeenCalled()
+    expect(await service.call(TOOL_INSTALL_NAME, args)).toMatchObject({
+      status: 'installed', name: 'tool.existing', version: '2.0.0',
+    })
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ source: 'existing' }))
+    expect(prepareExisting).toHaveBeenCalledWith('tools/example', { approvedBy: 'interactive user' })
+    expect(install).toHaveBeenCalledOnce()
+    expect(onInstalled).toHaveBeenCalledOnce()
+    expect(port.proposals).toEqual([])
   })
 
   test('a promised port is awaited like an injected one', async () => {

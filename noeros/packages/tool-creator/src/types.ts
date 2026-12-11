@@ -59,6 +59,7 @@ export interface ToolProposalSummary {
   version: string
   sha256: string
   projectDir: string
+  source?: 'existing'
   attempts: number
   /** What each rejected attempt was told to fix, one array per attempt. */
   history: string[][]
@@ -84,6 +85,10 @@ export interface ToolCreatorPort {
     proposalDir: string,
     options: { expectSha256: string; approvedBy?: string },
   ): Promise<{ path: string; name: string; version: string }>
+  prepareExisting?(path: string, options: { approvedBy: string }): Promise<{
+    proposal: ToolProposalSummary
+    install: () => Promise<{ path: string; name: string; version: string }>
+  }>
   /** Install the exact proposal returned by this port after a host approval. */
   installProposal?(
     proposal: ToolProposalSummary,

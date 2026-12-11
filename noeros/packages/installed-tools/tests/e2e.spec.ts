@@ -171,7 +171,7 @@ describe.skipIf(!HAS_SIBLING)('an installed tool end to end', () => {
     })
 
     const schemas = await service.list()
-    expect(schemas.map((schema) => schema.name)).toEqual(['read', installed.name])
+    expect(schemas.map((schema) => schema.name)).toEqual(['read', installed.name, 'tool.debug', 'tool.kill'])
     expect(schemas[1]).toEqual({
       name: installed.name,
       description: manifest.description,
@@ -183,6 +183,7 @@ describe.skipIf(!HAS_SIBLING)('an installed tool end to end', () => {
       bytes: 'from a run'.length,
     })
     expect(await readFile(join(workspace, 'note.txt'), 'utf8')).toBe('from a run')
+    expect(await service.call('tool.debug', { name: installed.name })).toMatchObject({ lastCall: { ok: true } })
   }, 60_000)
 
   test('a bundle edited after the install is skipped by list() and refused by call()', async () => {
@@ -196,10 +197,11 @@ describe.skipIf(!HAS_SIBLING)('an installed tool end to end', () => {
       log: log.log,
     })
 
-    expect((await service.list()).map((schema) => schema.name)).toEqual(['read'])
+    expect((await service.list()).map((schema) => schema.name)).toEqual(['read', 'tool.debug', 'tool.kill'])
     const warning = log.lines.find((line) => line.level === 'warn')
     expect(warning?.message).toContain(installed.name)
     expect(warning?.message).toContain('sha_mismatch')
+    expect(await service.call('tool.debug', { name: installed.name })).toMatchObject({ integrity: 'sha_mismatch' })
 
     const error = await service.call(installed.name, {}).catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(InstalledToolError)

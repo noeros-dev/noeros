@@ -79,7 +79,7 @@ export interface ToolCreatorServiceOptions {
 export const toolCreateSchema: ToolSchema = {
   name: TOOL_CREATE_NAME,
   description: [
-    'Draft a Noeros tool. Specify its inputs and defaults, the JSON it should return, and any file, network, or process access it needs.',
+    'Draft or repair a Noeros tool. For repairs, inspect the installed tool with tool.debug, then reuse its exact name and describe the failure and intended fix. Tool Creator selects a new patch version automatically. Specify its inputs and defaults, the JSON it should return, and any file, network, or process access it needs.',
     'A clock can be requested with {"name":"tool.clock","purpose":"Return UTC time as ISO 8601 or Unix seconds. Default to ISO.","examples":[{},{"format":"unix"}]}.',
     'Each entry in examples is an argument object used to call the new tool. Supply an example with all required inputs, or omit examples when {} is valid.',
     'Noeros reviews and builds the proposal, smoke-tests tools with no external grants, and reports the requested permissions. If the user wants installation, use tool.install and its confirmation prompt when available. If unavailable, give the user the manual command to run themselves.',
@@ -205,7 +205,13 @@ export function createToolCreatorService(options: ToolCreatorServiceOptions): To
           throw new ToolCreatorError('install_failed', 'tool.install requires an interactive host')
         }
         try {
-          return await installSession.call(args)
+          return await installSession.call(args, async (path) => {
+            const port = await resolvePort()
+            if (port.prepareExisting === undefined) {
+              throw new ToolCreatorError('install_failed', 'Build the latest Noeros Tool SDK to install an existing folder.')
+            }
+            return await port.prepareExisting(path, { approvedBy: options.approvedBy ?? 'interactive user' })
+          })
         } catch (error) {
           if (error instanceof ToolCreatorError) throw error
           throw new ToolCreatorError('install_failed', error instanceof Error ? error.message : String(error), { cause: error })
@@ -261,7 +267,7 @@ function parseRequest(args: Json): ToolCreationRequest {
     throw invalid('"name" must be a string shaped like "tool.<slug>"')
   }
   const name = rawName.trim()
-  if (name === TOOL_INSTALL_NAME || name === TOOL_CREATE_NAME) {
+  if ([TOOL_INSTALL_NAME, TOOL_CREATE_NAME, 'tool.debug', 'tool.kill'].includes(name)) {
     throw invalid(`"${name}" is reserved for Noeros`)
   }
   if (!TOOL_NAME_PATTERN.test(name) || name.length > MAX_TOOL_CREATE_NAME_LENGTH) {

@@ -50,7 +50,7 @@ export type ToolSchema = Awaited<ReturnType<ToolService['list']>>[number]
  * every run that has a workspace. Host schemas such as `subagent` are system by
  * construction and are added from the constructor argument.
  */
-const SYSTEM_TOOL_NAMES: ReadonlySet<string> = new Set(['tool.create', 'tool.install', 'env.keys'])
+const SYSTEM_TOOL_NAMES: ReadonlySet<string> = new Set(['tool.create', 'tool.install', 'tool.debug', 'tool.kill', 'env.keys'])
 
 /**
  * The system tools that are not only undeletable but **always on**: `off` is

@@ -61,7 +61,7 @@ const usage = `noeros logs - the per-function logs of a turn
 The directory is Z1_LOG_DIR when set, otherwise .noeros/logs/ in this workspace.
 Set Z1_TURN_LOGS=off to stop a session from writing logs at all.`
 
-const fail = (code: number, message: string): never => {
+function fail(code: number, message: string): never {
   console.error(message)
   process.exit(code)
 }

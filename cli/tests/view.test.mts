@@ -715,4 +715,22 @@ for (const columns of [20, 40, 80]) {
   assert.equal(/(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(row), false, 'no lone low surrogate')
 }
 
+{
+  const result = { noerosView: [
+    { text: 'Audio saved', tone: 'success' },
+    { text: '\x1b[31mplain\x1b[0m\nsecond line', tone: 'invalid' },
+    { type: 'metric', text: 'Bytes', value: 120, tone: 'info' },
+    { type: 'progress', text: 'Encoding', value: 60, tone: 'warning' },
+    { text: 'fifth row' },
+  ] }
+  for (const mode of ['medium', 'full', 'compact'] as const) {
+    const s = state(mode)
+    start(s, 'tool.audio', 'audio')
+    const rows = lines(end(s, 'audio', { result })).filter((line) => line.startsWith('  │ '))
+    assert.deepEqual(rows, mode === 'compact' ? [] : [
+      '  │ Audio saved', '  │ plain second line', '  │ Bytes · 120', '  │ Encoding  [■■■■■■····] 60%',
+    ])
+  }
+}
+
 console.log('PASS: view.test.mts (mode parsing, families, full strings, medium groups, compact, replay, no ANSI, picker rows)')

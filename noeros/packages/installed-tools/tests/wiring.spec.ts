@@ -87,6 +87,6 @@ describe('the Z1_INSTALLED_TOOLS switch', () => {
       ? createInstalledToolService({ inner, workspace, sdkPath: SIBLING_SDK })
       : inner
 
-    expect((await tools.list()).map((schema) => schema.name)).toEqual(['read', 'tool.wired'])
+    expect((await tools.list()).map((schema) => schema.name)).toEqual(['read', 'tool.wired', 'tool.debug', 'tool.kill'])
   })
 })

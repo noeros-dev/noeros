@@ -224,6 +224,8 @@ describe.skipIf(!HAS_SIBLING)('the inventory', () => {
       'grep',
       'tool.alpha',
       'tool.beta',
+      'tool.debug',
+      'tool.kill',
     ])
     expect(schemas[2]).toEqual({
       name: 'tool.alpha',
@@ -246,7 +248,7 @@ describe.skipIf(!HAS_SIBLING)('the inventory', () => {
       sdkPath: SIBLING_SDK,
     })
 
-    expect((await service.list()).map((schema) => schema.name)).toEqual(['tool.elsewhere'])
+    expect((await service.list()).map((schema) => schema.name)).toEqual(['tool.elsewhere', 'tool.debug', 'tool.kill'])
   })
 
   test('an inner tool keeps its name, and the collision is said once', async () => {
@@ -267,6 +269,29 @@ describe.skipIf(!HAS_SIBLING)('the inventory', () => {
     expect(warnings).toHaveLength(1)
     expect(warnings[0]?.message).toContain('"read"')
     expect(warnings[0]?.message).toContain('keeps the name')
+  })
+
+  test('diagnoses an approved version and persists quarantine without deleting it', async () => {
+    const directory = await workspace()
+    const toolsDir = join(directory, '.noeros', 'tools')
+    const name = 'tool.repair'
+    await installFixture({ toolsDir, name, version: '1.0.0' })
+    const options = { inner: fakeInner(['read']), workspace: directory, sdkPath: SIBLING_SDK }
+    const service = createInstalledToolService(options)
+    expect(await service.call('tool.debug', { name })).toMatchObject({
+      version: '1.0.0', integrity: 'verified', quarantined: false,
+    })
+    expect(await service.call('tool.kill', { name, reason: 'Bad default' })).toMatchObject({
+      version: '1.0.0', status: 'quarantined',
+    })
+    const restarted = createInstalledToolService(options)
+    expect((await restarted.list()).map((schema) => schema.name)).not.toContain(name)
+    await expect(restarted.call(name, {})).rejects.toMatchObject({ code: 'tool_quarantined' })
+    expect(await restarted.call('tool.debug', { name })).toMatchObject({ quarantined: true, integrity: 'verified' })
+    await installFixture({ toolsDir, name, version: '1.0.1' })
+    expect(await restarted.call('tool.debug', { name })).toMatchObject({ version: '1.0.1', quarantined: false })
+    expect((await restarted.list()).some((schema) => schema.name === name)).toBe(true)
+    expect(await restarted.call('tool.debug', { name, version: '1.0.0' })).toMatchObject({ quarantined: true })
   })
 
   test('listing writes nothing into the tools directory', async () => {

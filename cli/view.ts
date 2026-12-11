@@ -14,7 +14,7 @@
  * live plate alone.
  */
 
-import { clip } from './width.ts'
+import { clip, stripAnsi } from './width.ts'
 import { callLine, resultSummary, toolTarget, toolVerb } from './tool-label.ts'
 
 export type ViewMode = 'compact' | 'medium' | 'full'
@@ -603,12 +603,44 @@ const endEvent = (state: ViewState, event: Extract<ViewEvent, { type: 'tool.end'
   ]
 }
 
+function toolView(result: unknown, toolName: string | undefined, ctx: ViewContext): ViewAction[] {
+  if (toolName === undefined || !toolName.startsWith('tool.') || result === null || typeof result !== 'object') return []
+  const view = (result as { noerosView?: unknown }).noerosView
+  if (!Array.isArray(view)) return []
+  const colors = { info: ctx.theme.cyan, success: ctx.theme.green, warning: ctx.theme.yellow, error: ctx.theme.red }
+  const plain = (text: string) => stripAnsi(text.slice(0, 300))
+    .replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()
+  const actions: ViewAction[] = []
+  for (const row of view.slice(0, 4)) {
+    if (row === null || typeof row !== 'object' || typeof row.text !== 'string') continue
+    // Tool output is plain text. Strip terminal controls and bidi overrides.
+    let text = plain(row.text)
+    if (text === '') continue
+    const value = row.value
+    if (row.type === 'metric' && (typeof value === 'string' || typeof value === 'number' && Number.isFinite(value))) {
+      text += ` · ${plain(String(value))}`
+    }
+    if (row.type === 'progress' && typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100) {
+      const filled = Math.round(value / 10)
+      text += `  [${'■'.repeat(filled)}${'·'.repeat(10 - filled)}] ${Math.round(value)}%`
+    }
+    const tone = typeof row.tone === 'string' && Object.hasOwn(colors, row.tone)
+      ? colors[row.tone as keyof typeof colors]
+      : colors.info
+    actions.push({ type: 'line', text: clip(`  ${ctx.theme.dim('│')} ${tone(text)}`, ctx.columns) })
+  }
+  return actions
+}
+
 export const viewEvent = (state: ViewState, event: ViewEvent, ctx: ViewContext): readonly ViewAction[] => {
   switch (event.type) {
     case 'tool.start':
       return startEvent(state, event, ctx)
-    case 'tool.end':
-      return endEvent(state, event, ctx)
+    case 'tool.end': {
+      const name = state.calls.get(event.path)?.name
+      const actions = endEvent(state, event, ctx)
+      return event.ok && state.mode !== 'compact' ? [...actions, ...toolView(event.result, name, ctx)] : actions
+    }
     case 'node.failed': {
       const actions: ViewAction[] = []
       if (state.mode === 'medium') {

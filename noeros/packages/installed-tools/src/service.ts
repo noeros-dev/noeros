@@ -10,8 +10,8 @@
  * records — the host policy in the options can only lower that ceiling, never
  * raise it.
  *
- * The service is **read-only** over the tools directory: it never installs,
- * copies or deletes. It also caches nothing about the inventory, because a
+ * The service leaves installed bundles intact. Quarantine state lives beside
+ * the tools directory. It caches nothing about the inventory, because a
  * cached copy is exactly the stale listing the next turn would show; the only
  * thing kept across calls is the loaded Tool SDK module itself.
  *
@@ -23,7 +23,7 @@
  */
 
 import { existsSync } from 'node:fs'
-import { readdir, readFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 
 import type { Json, ToolSchema } from '@noeros/node'
@@ -38,6 +38,27 @@ export const INSTALLED_TOOLS_ENV = 'Z1_INSTALLED_TOOLS'
 
 /** Where `installTool` puts tools, relative to the workspace. */
 const TOOLS_DIR = join('.noeros', 'tools')
+const DEBUG = 'tool.debug'
+const KILL = 'tool.kill'
+const activeCalls = new Map<string, Set<AbortController>>()
+const managementSchemas: readonly ToolSchema[] = [
+  {
+    name: DEBUG,
+    description: 'Inspect versions, integrity, schema, grants and the last call status for an installed workspace tool. Use before making a repair proposal under the same name. An optional version selects an older version for inspection. This does not run the tool.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['name'],
+      properties: { name: { type: 'string' }, version: { type: 'string' } },
+    },
+  },
+  {
+    name: KILL,
+    description: 'Quarantine the current version of a broken installed workspace tool, with a short reason. Request cancellation of its running calls and block new calls to that version, including after restart. A newly approved higher version can run. For permanent uninstall, ask the user to use /tools delete.',
+    parameters: {
+      type: 'object', additionalProperties: false, required: ['name', 'reason'],
+      properties: { name: { type: 'string' }, reason: { type: 'string', maxLength: 300 } },
+    },
+  },
+]
 
 /** The levels every Noeros service logger takes (`ModuleServiceLogLevel`). */
 export type InstalledToolLogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -115,6 +136,88 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
 
   let z2q: Z2qModule | undefined
   const warned = new Set<string>()
+  const lastCalls = new Map<string, Json>()
+  const stateDir = join(workspace, '.noeros')
+  const quarantineDir = join(stateDir, 'tool-quarantine')
+
+  async function entry(path: string) {
+    return await lstat(path).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return undefined
+    })
+  }
+
+  async function quarantinePath(name: string, version: string, create: boolean): Promise<string | undefined> {
+    for (const dir of [stateDir, quarantineDir]) {
+      if (create) await mkdir(dir, { mode: 0o700 }).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error
+      })
+      const stat = await entry(dir)
+      if (stat === undefined) return undefined
+      if (!stat.isDirectory()) throw new InstalledToolError('tool_failed', 'Tool quarantine storage must be a regular directory.')
+    }
+    return join(quarantineDir, `${name}@${version}.json`)
+  }
+
+  async function isQuarantined(name: string, version: string): Promise<boolean> {
+    const path = await quarantinePath(name, version, false)
+    return path !== undefined && await entry(path) !== undefined
+  }
+
+  function callKey(name: string, version: string): string {
+    return join(toolsDir, name, version)
+  }
+
+  async function manage(action: string, args: Json): Promise<Json> {
+    const input = args !== null && typeof args === 'object' && !Array.isArray(args) ? args : {}
+    const name = input.name
+    if (typeof name !== 'string' || !/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/.test(name) || name.length > 64) {
+      throw new InstalledToolError('invalid_arguments', `${action} requires an installed tool name.`)
+    }
+    if (managementSchemas.some((schema) => schema.name === name) || !(await installedOwns(name))) {
+      throw new InstalledToolError('not_installed', `${name} is not managed by the workspace Tool SDK.`)
+    }
+    const versions = await approvedVersions(name)
+    const api = await useZ2q()
+    // The SDK sorts installed versions by SemVer even if a bundle later fails integrity.
+    const listed = await api.listInstalledTools?.(toolsDir)
+    const activeVersion = listed?.filter((tool) => tool.name === name).at(-1)?.version
+      ?? (versions.length === 1 ? versions[0] : undefined)
+    if (action === KILL) {
+      const reason = input.reason
+      if (typeof reason !== 'string' || reason.trim().length === 0 || reason.length > 300) {
+        throw new InstalledToolError('invalid_arguments', 'tool.kill requires a short reason.')
+      }
+      if (activeVersion === undefined) throw new InstalledToolError('tool_failed', 'Cannot determine the current version. Build the latest Noeros Tool SDK.')
+      const path = await quarantinePath(name, activeVersion, true)
+      if (path === undefined) throw new InstalledToolError('tool_failed', 'Tool quarantine storage disappeared.')
+      // Exclusive creation keeps an existing marker (and any link) untouched.
+      await writeFile(path, JSON.stringify({ name, version: activeVersion }), { flag: 'wx', mode: 0o600 })
+        .catch((error: NodeJS.ErrnoException) => { if (error.code !== 'EEXIST') throw error })
+      const running = activeCalls.get(callKey(name, activeVersion))
+      for (const controller of running ?? []) controller.abort()
+      return { name, version: activeVersion, status: 'quarantined', cancellationRequested: running?.size ?? 0 }
+    }
+    const version = input.version ?? activeVersion
+    if (typeof version !== 'string' || !versions.includes(version)) {
+      throw new InstalledToolError('invalid_arguments', `Choose an approved version of ${name}: ${versions.join(', ')}.`)
+    }
+    const info: Record<string, Json> = {
+      name, version, versions: [...versions], activeVersion: activeVersion ?? null,
+      quarantined: await isQuarantined(name, version),
+      lastCall: lastCalls.get(callKey(name, version)) ?? null,
+    }
+    try {
+      const pkg = await api.loadInstalledTool(toolsDir, name, version)
+      info.integrity = 'verified'
+      info.description = pkg.manifest.description
+      info.parameters = pkg.manifest.parameters
+      info.capabilities = pkg.manifest.capabilities ?? null
+    } catch (error) {
+      info.integrity = codeOf(error)
+    }
+    return info
+  }
 
   /**
    * The Tool SDK module, loaded at most once per service.
@@ -154,6 +257,7 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
     const versions = await readdir(toolDir).catch(() => [] as string[])
     const approved: string[] = []
     for (const version of versions) {
+      if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.+-]+)?$/.test(version)) continue
       const record = await readApproval(join(toolDir, version))
       if (record?.name === name && record.version === version) approved.push(version)
     }
@@ -207,6 +311,9 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
       // No version: the Tool SDK picks the highest installed one and re-hashes the bytes
       // against the approval on every call, so an edited bundle cannot run.
       pkg = await api.loadInstalledTool(toolsDir, name)
+      if (await isQuarantined(name, pkg.manifest.version)) {
+        throw new InstalledToolError('tool_quarantined', 'Create a repair proposal with tool.create under the same name, then request installation.', { tool: name })
+      }
     } catch (error) {
       throw failed(name, error)
     }
@@ -217,21 +324,44 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
         workspace,
         net,
         env,
-        ...(options.protectedRoots === undefined ? {} : { protectedRoots: options.protectedRoots }),
+        protectedRoots: [...(options.protectedRoots ?? []), quarantineDir, toolsDir],
       })
     } catch (error) {
       throw failed(name, error)
     }
 
+    const key = callKey(name, pkg.manifest.version)
+    const controller = new AbortController()
+    const running = activeCalls.get(key) ?? new Set<AbortController>()
+    activeCalls.set(key, running)
+    running.add(controller)
+    const start = Date.now()
     try {
-      const result = await runtime.run(pkg, args)
+      if (await isQuarantined(name, pkg.manifest.version)) {
+        throw new InstalledToolError('tool_quarantined', 'This version has been quarantined.', { tool: name })
+      }
+      const result = await runtime.run(pkg, args, { signal: controller.signal })
+      const value = result.value
+      const reported = value !== null && typeof value === 'object' && !Array.isArray(value) ? value : {}
+      const status = reported.statusCode ?? reported.status
+      lastCalls.set(key, {
+        ok: true,
+        durationMs: Date.now() - start,
+        ...(typeof reported.ok === 'boolean' ? { reportedOk: reported.ok } : {}),
+        ...(typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599
+          ? { reportedHttpStatus: status }
+          : {}),
+      })
       return result.value
     } catch (error) {
+      lastCalls.set(key, { ok: false, code: codeOf(error), durationMs: Date.now() - start })
       log?.('warn', `installed tools: "${name}" failed: ${described(error)}`)
       throw failed(name, error)
     } finally {
       // the Tool SDK builds and disposes its QuickJS runtime inside `run` and exposes no
       // `dispose()` today; a checkout that grows one is released here either way.
+      running.delete(controller)
+      if (running.size === 0) activeCalls.delete(key)
       await runtime.dispose?.()
     }
   }
@@ -255,9 +385,11 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
       const owned = new Set(current.map((schema) => schema.name))
       const merged: ToolSchema[] = [...current]
       for (const name of names) {
+        if (managementSchemas.some((schema) => schema.name === name)) continue
         let manifest: Z2qManifest
         try {
           manifest = (await api.loadInstalledTool(toolsDir, name)).manifest
+          if (await isQuarantined(name, manifest.version)) continue
         } catch (error) {
           warnOnce(
             `broken:${name}:${codeOf(error)}`,
@@ -276,6 +408,9 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
           parameters: manifest.parameters,
         })
       }
+      if (names.some((name) => !owned.has(name))) {
+        merged.push(...managementSchemas.filter((schema) => !owned.has(schema.name)))
+      }
       return merged
     },
 
@@ -287,11 +422,16 @@ export function createInstalledToolService(options: InstalledToolServiceOptions)
     // owns never reaches `inner` and `inner`'s answer for it would describe a
     // call that does not happen.
     async mutations(name: string, args: Json): Promise<readonly ToolMutation[]> {
-      if (await installedOwns(name)) return [{ path: '', op: 'opaque' }]
+      if (name === DEBUG) return []
+      if (name === KILL || await installedOwns(name)) return [{ path: '', op: 'opaque' }]
       return (await inner.mutations?.(name, args)) ?? []
     },
 
     async call(name: string, args: Json): Promise<Json> {
+      if (name === DEBUG || name === KILL) {
+        if ((await inner.list()).some((schema) => schema.name === name)) return await inner.call(name, args)
+        return await manage(name, args)
+      }
       if (await installedOwns(name)) return await runInstalled(name, args)
       return await inner.call(name, args)
     },

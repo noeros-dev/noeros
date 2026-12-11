@@ -53,6 +53,7 @@ export interface Z2qManifest {
   readonly version: string
   readonly description: string
   readonly parameters: Record<string, Json>
+  readonly capabilities?: Json
 }
 
 /** An installed tool as the Tool SDK hands it over: `dist/tool.json` plus the bundle bytes. */
@@ -81,7 +82,7 @@ export interface Z2qRuntimeOptions {
 
 /** One call's worth of sandbox; the Tool SDK creates its QuickJS runtime inside `run`. */
 export interface Z2qRuntime {
-  run(pkg: Z2qToolPackage, args: Json): Promise<{ value: Json }>
+  run(pkg: Z2qToolPackage, args: Json, options?: { signal: AbortSignal }): Promise<{ value: Json }>
   /**
    * Absent in the z2q this package was written against (0.1.0), which creates
    * and disposes its QuickJS runtime per call. Declared so a checkout that grows
@@ -95,6 +96,7 @@ export interface Z2qModule {
   /** Re-hashes the bundle against `approval.json`; the highest version by default. */
   loadInstalledTool(toolsDir: string, name: string, version?: string): Promise<Z2qToolPackage>
   createToolRuntime(options: Z2qRuntimeOptions): Promise<Z2qRuntime>
+  listInstalledTools?(toolsDir: string): Promise<readonly { name: string; version: string }[]>
   migrateToolStorage?(workspace: string): Promise<void>
   inspectToolInstallation?(workspace: string, name: string): Promise<Z2qToolInstallation | undefined>
   uninstallTool?(workspace: string, installation: Z2qToolInstallation): Promise<void>
@@ -160,6 +162,10 @@ export async function loadZ2q(options: Z2qLoadOptions = {}): Promise<Z2qModule> 
   const loaded: Z2qModule = {
     createToolRuntime: readExport<Z2qCreateToolRuntime>(runtime, 'createToolRuntime'),
     loadInstalledTool: readExport<Z2qLoadInstalledTool>(root, 'loadInstalledTool'),
+  }
+  if (typeof root === 'object' && root !== null && 'listInstalledTools' in root &&
+      typeof root.listInstalledTools === 'function') {
+    loaded.listInstalledTools = readExport<NonNullable<Z2qModule['listInstalledTools']>>(root, 'listInstalledTools')
   }
   if (typeof root === 'object' && root !== null && 'migrateToolStorage' in root &&
       typeof root.migrateToolStorage === 'function') {

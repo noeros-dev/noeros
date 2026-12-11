@@ -221,6 +221,33 @@ expected JSON in `purpose`. Pass each sample as the argument object the tool wil
 receive, such as `"examples": [{}, {"format": "unix"}]` for a clock. The creator
 also gives the model writing the code a runnable template and QuickJS API notes.
 
+Use `tool.debug { "name": "tool.example" }` to inspect the active version,
+previous versions, integrity, input schema, approved capabilities, and last call
+status when available. To fix a tool, use `tool.create` with the same name and
+describe the working inputs and the change. Tool Creator picks the next patch
+version. The previous install remains available for inspection and the new
+version goes through the normal installation confirmation.
+
+Use `tool.kill { "name": "tool.example", "reason": "wrong default" }` to quarantine
+the current version. It requests cancellation of active calls and blocks later
+calls to that version across restarts. Synchronous work may finish or hit its
+timeout before cancellation can take effect. An approved higher version can run.
+Use `/tools delete` for permanent removal.
+
+Custom `tool.*` results can add up to four plain-text rows to the transcript in
+medium or full view. Return them alongside the normal result, for example
+`{ "noerosView": [{ "text": "Audio saved", "tone": "success" }] }`.
+Use `type: "metric"` with a string or numeric `value`, or `type: "progress"`
+with a percentage from 0 to 100. Available tones are `info`, `success`,
+`warning`, and `error`.
+
+To install an existing Tool SDK folder inside the workspace, call
+`tool.install { "path": "tools/example" }`. Noeros reviews `tool.ts` and builds it
+in a temporary directory, or checks the prebuilt `dist/index.js` and
+`dist/tool.json` when source is absent. The tool retains its original name and
+version. The terminal shows the source and capabilities, then installs the
+reviewed snapshot after approval and restarts to resume the task.
+
 The manual `noeros tool install <proposalDir>` command is also available. Noeros finds
 the Tool SDK checkout via `NOEROS_TOOL_SDK_PATH`, a sibling `../noeros-tool-sdk` relative to the Noeros repository, or
 `./noeros-tool-sdk`.
