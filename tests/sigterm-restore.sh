@@ -9,7 +9,7 @@
 # screen, so a byte-free pipe is already covered by clear-wipe.sh.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAT="$(cd "$HERE/.." && pwd)/chat.ts"
 PTY="$HERE/pty-run.py"
@@ -32,7 +32,7 @@ git -C "$repo" init -q
 
 env_args=(
   "Z1_MODEL=mock/mock-1"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 run_pty() { # out-file input-file

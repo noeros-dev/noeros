@@ -23,8 +23,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { createBuiltinRegistry } from '../../z1-sdk/z1/packages/nodes/lib/index.js'
-import { createMockRuntimeServices } from '../../z1-sdk/z1/packages/runtime/lib/index.js'
+import { createBuiltinRegistry } from '../../noeros-sdk/noeros/packages/nodes/lib/index.js'
+import { createMockRuntimeServices } from '../../noeros-sdk/noeros/packages/runtime/lib/index.js'
 
 import {
   SUBAGENT_TOOL_NAME,

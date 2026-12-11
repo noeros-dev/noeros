@@ -101,6 +101,8 @@ const REST_GRAMMAR: Record<string, readonly { verb: string; maxTail: number }[]>
     { verb: 'm', maxTail: 0 },
     { verb: 'f', maxTail: 0 },
   ],
+  '/checkpoints': [{ verb: 'fork', maxTail: 1 }],
+  '/branches': [{ verb: 'open', maxTail: 1 }, { verb: 'original', maxTail: 0 }],
 }
 
 /** A selector token: a number, a name or a flag — never a sentence fragment. */

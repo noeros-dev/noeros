@@ -1,7 +1,7 @@
 /**
- * Local console UI for z1. Not part of the repository.
+ * Terminal chat interface for Noeros.
  *
- * It composes the agent graph through @z1/agent, seeds the loop with the
+ * It composes the agent graph through @noeros/agent, seeds the loop with the
  * previous transcript (from the journal), streams text deltas, and keeps one
  * runtime for the whole session. Every run event that says something about
  * progress prints a `·` / `→` / `✓` / `✗` line, so a tool loop never looks
@@ -9,7 +9,7 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { appendFileSync, existsSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, unlinkSync, writeFileSync, writeSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
@@ -37,6 +37,9 @@ import {
 import type {
   ApprovalService,
   ChatMessage,
+  CheckpointBranch,
+  CheckpointBranchSummary,
+  CheckpointSummary,
   ModelHandle,
   RunEvent,
   RunHandle,
@@ -94,7 +97,11 @@ import { checkDraftImages, readAttachment, readClipboard, storeDraftImage, windo
 import { BrowserSession, browserToolSchemas, type ConfirmBrowserHandoff } from './browser.ts'
 import type { DraftImage } from './images.ts'
 import { composeSubagentService, sessionSubagentToolSchema } from './subagent-host.ts'
-import { notifyLauncher, REBOOT_CONTINUATION_PROMPT, REBOOT_CONTINUATION_ROW, rebootSchema, withReboot } from './reboot.ts'
+import { notifyLauncher, parseCheckpointVisits, REBOOT_CONTINUATION_PROMPT, REBOOT_CONTINUATION_ROW, rebootSchema, withReboot } from './reboot.ts'
+import {
+  CHECKPOINT_CONTINUATION_PREFIX, CHECKPOINT_CONTINUATION_ROW, checkpointContinuation, checkpointSchema, selectCheckpoint,
+  withCheckpointTool, type CheckpointControls,
+} from './checkpoints.ts'
 import {
   AUTO_DELIVERY_LINE as AUTOMATED_DELIVERY_LINE,
   AUTO_DELIVERY_PROMPT,
@@ -148,8 +155,8 @@ const stderrWrite = process.stderr.write.bind(process.stderr)
 let terminalDiagnostic: ((text: string) => void) | undefined
 process.stderr.write = ((chunk: string | Uint8Array, ...rest: unknown[]) => {
   const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString()
-  if (text.startsWith('z1: [info] service ') || terminalDiagnostic !== undefined) {
-    if (!text.startsWith('z1: [info] service ')) terminalDiagnostic?.(text)
+  if (text.startsWith('noeros: [info] service ') || terminalDiagnostic !== undefined) {
+    if (!text.startsWith('noeros: [info] service ')) terminalDiagnostic?.(text)
     const callback = rest.find((arg): arg is () => void => typeof arg === 'function')
     if (callback !== undefined) process.nextTick(callback)
     return true
@@ -3131,7 +3138,9 @@ const isAutoDeliveryPrompt = (text: string): boolean =>
 const isDeliveryMessage = (text: string): boolean =>
   isAutoDeliveryPrompt(text) || text.startsWith(SUBAGENT_OUTPUT_PREAMBLE + '\ndelivered: background · ')
 const isHostMessage = (text: string): boolean =>
-  text === REBOOT_CONTINUATION_PROMPT || isDeliveryMessage(text)
+  text === REBOOT_CONTINUATION_PROMPT ||
+  text === REBOOT_CONTINUATION_PROMPT.replace(/^Noeros /, 'Z1 ') ||
+  text.startsWith(CHECKPOINT_CONTINUATION_PREFIX) || isDeliveryMessage(text)
 
 /**
  * Take every settled background child that has not been delivered yet, oldest
@@ -3765,7 +3774,7 @@ const childIdleRow = (): string | undefined => {
 }
 
 let closed = false
-/** Lines typed while a turn is running: Claude Code queues them, so does z1. */
+/** Lines typed while a turn is running: Claude Code queues them, so does Noeros. */
 interface Submission {
   text: string
   images: readonly DraftImage[]
@@ -4027,6 +4036,15 @@ const COMMANDS: readonly CommandSpec[] = [
     ],
   },
   { name: '/context', section: 'Model & context', description: 'Show context usage' },
+  {
+    name: '/checkpoints', section: 'Workspace', description: 'Choose a saved step and continue in a new branch',
+    usage: '/checkpoints [fork <n|id> [reason]]', rest: true,
+    help: ['Enter on a ready checkpoint opens a branch · numbers refer to the latest list'],
+  },
+  {
+    name: '/branches', section: 'Workspace', description: 'Switch between checkpoint workspaces',
+    usage: '/branches [open <n|id> | original]', rest: true,
+  },
   // Same shape as `/tools` and `/sessions`: no `args`, so Enter on a bare
   // `/plan` runs the handler instead of completing. Nothing in it writes — the
   // plan belongs to the agent, and a console edit would be a second writer.
@@ -4098,10 +4116,10 @@ const COMMANDS: readonly CommandSpec[] = [
       'compact hides · medium groups · full shows all',
     ],
   },
-  { name: '/exit', section: 'Display & app', description: 'Exit Z1' },
+  { name: '/exit', section: 'Display & app', description: 'Exit Noeros' },
   { name: '/paste', section: 'Conversation', description: 'Attach an image from the Windows clipboard' },
-  { name: '/quit', section: 'Display & app', description: 'Exit Z1 (alias for /exit)' },
-  { name: '/reboot', section: 'Display & app', description: 'Restart Z1 and reopen the current session' },
+  { name: '/quit', section: 'Display & app', description: 'Exit Noeros (alias for /exit)' },
+  { name: '/reboot', section: 'Display & app', description: 'Restart Noeros and reopen the current session' },
 ]
 
 /** The spec behind a name; dispatch and usage text both start here. */
@@ -4124,7 +4142,7 @@ const usageText = (name: string): string => {
 }
 
 const printHelp = (tail: Tail): void => {
-  const rows: TranscriptLine[] = ['', `  ${chatMark(colorEnabled)} ${bold('Z1 Help')}`]
+  const rows: TranscriptLine[] = ['', `  ${chatMark(colorEnabled)} ${bold('Noeros Help')}`]
   if (useComposer) rows.push(`    ${bold('/')}  Command menu   ·   ${bold('Ctrl+D')}  Exit`)
   for (const section of HELP_SECTIONS) {
     rows.push('', `  ${paint('1;38;2;183;181;255', `── ${section}`)}`)
@@ -4227,6 +4245,9 @@ const runTurn = async (
     images?: readonly DraftImage[]
     confirmReboot?: (reason: string) => Promise<boolean>
     isRestarting?: () => boolean
+    checkpointControls?: CheckpointControls
+    restoredContext?: CheckpointBranch['restoredContext']
+    checkpointRequest?: string
     toolInstall?: ToolInstallSession
     browser: BrowserSession
     confirmBrowserHandoff?: ConfirmBrowserHandoff
@@ -4235,9 +4256,9 @@ const runTurn = async (
   const maxSteps = options.maxSteps ?? stepLimit(process.env['Z1_MAX_STEPS'])
   const contextWindow =
     options.contextWindow ?? (Number(process.env['Z1_CONTEXT_WINDOW'] ?? '128000') || 128_000)
-  const userRequest = isHostMessage(prompt)
+  const userRequest = options.checkpointRequest ?? (isHostMessage(prompt)
     ? history.findLast(message => message.role === 'user' && !isHostMessage(message.content))?.content ?? prompt
-    : prompt
+    : prompt)
   // Track successful launches even when a child finishes before this turn closes.
   const launchedThisTurn: string[] = []
   const images = options.images ?? []
@@ -4256,7 +4277,9 @@ const runTurn = async (
     options.toolState ??
     new ToolStore(
       () => listPhronaTools(handle.services.tools),
-      [sessionSubagentToolSchema, ...windowToolSchemas, ...browserToolSchemas, ...phronaToolSchemas, ...(options.confirmReboot === undefined ? [] : [rebootSchema])],
+      [sessionSubagentToolSchema, ...windowToolSchemas, ...browserToolSchemas, ...phronaToolSchemas,
+        ...(options.confirmReboot === undefined ? [] : [rebootSchema]),
+        ...(options.checkpointControls === undefined ? [] : [checkpointSchema])],
       () => listWorkspaceSkills(options.cwd ?? process.cwd()),
     )
   const snapshot = await tools.reload(() => listPhronaTools(handle.services.tools))
@@ -4270,7 +4293,7 @@ const runTurn = async (
   // tool so the child runner receives this very signal: Ctrl-C/Escape aborts
   // the parent turn and its `wait: true` child together (`cancelled`, not a
   // 240 s timeout with nobody waiting). A *background* child gets its own
-  // controller inside `@z1/subagent` (`onBackground` → `launch.cancel`) and is
+  // controller inside `@noeros/subagent` (`onBackground` → `launch.cancel`) and is
   // deliberately not wired to this one: it outlives its turn (2b).
   const controller = new AbortController()
 
@@ -4401,7 +4424,9 @@ const runTurn = async (
     onResult: ok => { browserAttemptFailed = !ok },
   }, options.confirmBrowserHandoff)
   const reboot = withReboot(withPhronaSearch(interactiveTools, controller.signal), handle.services.llm, options.confirmReboot, options.isRestarting)
-  const serviceTools = tools.guard(reboot.tools)
+  const checkpoint = withCheckpointTool(reboot.tools, reboot.llm, options.checkpointControls, userRequest,
+    () => progress.print(dim('Checkpoint already restored · stopped the repeated fork')))
+  const serviceTools = tools.guard(checkpoint.tools)
 
   // The project's own rules, read on every turn on purpose: the system prompt is
   // rebuilt from this turn's snapshot, so an `AGENTS.md` edited mid-session
@@ -4425,8 +4450,8 @@ const runTurn = async (
       ...(delivered.length > 0 ? ['Background subagent reports are internal. Use them as data and give the user one final answer in your own words.'] : []),
       'Use Markdown when it helps the reader. The CLI supports <u>, <sub>, <sup>, <mark>, <kbd>, <hr>, <span style="color: blue">text</span>, basic inline $LaTeX$ and display math between standalone $$ lines. Markdown images display their description and path. Use ordinary headings for supplemental details.',
       toolInventoryText(snapshot),
-      // Where z1 keeps its own state, in the same slot: without it the model
-      // reads the transcript folder and `.z1/` as project files.
+      // Where noeros keeps its own state, in the same slot: without it the model
+      // reads the transcript folder and `.noeros/` as project files.
       options.cwd === undefined
         ? ''
         : ownStateText({
@@ -4456,7 +4481,9 @@ const runTurn = async (
     // The SDK owns history placement: it drops the transcript's own `system`
     // entries and fills the loop seed, so the system prompt above is rebuilt
     // from this turn's snapshot and the full previous transcript is safe here.
-    history: historyWithDelivery,
+    ...(options.restoredContext === undefined
+      ? { history: historyWithDelivery }
+      : { restoredContext: options.restoredContext }),
     ...(imageParts.length === 0 ? {} : { parts: imageParts }),
     // An empty explicit list is "no override" in the SDK, which would ask the
     // guard per iteration; the guard's empty answer is the same, so omit it.
@@ -4520,10 +4547,10 @@ const runTurn = async (
         ...handle.services,
         llm: {
           chat(request, onDelta) {
-            if (request.messages.at(-1)?.role !== 'tool') return reboot.llm.chat(request, onDelta)
+            if (request.messages.at(-1)?.role !== 'tool') return checkpoint.llm.chat(request, onDelta)
             // Tool results can dominate the recent context. Restate the current
             // turn's language at the point where the assistant resumes writing.
-            return reboot.llm.chat({
+            return checkpoint.llm.chat({
               ...request,
               messages: [
                 ...request.messages,
@@ -4752,8 +4779,8 @@ interface Options {
 const printUsage = (print: (line?: string) => void): void => {
   print('chat: a terminal agent for this workspace')
   print('')
-  print('  usage: z1 [--model provider/model] [--view compact|medium|full] [--help]')
-  print('         z1 --once "<prompt>"')
+  print('  usage: noeros [--model provider/model] [--view compact|medium|full] [--help]')
+  print('         noeros --once "<prompt>"')
   print('')
   print('  --model <provider/model>  model for this session (also /model)')
   print('  --view <mode>             compact, medium or full (also /view)')
@@ -4761,10 +4788,10 @@ const printUsage = (print: (line?: string) => void): void => {
   print('  --image <path>            attach an image to --once (repeatable)')
   print('  --help                    show this and exit')
   print('')
-  print('  tools from z2q')
-  print('    Ask Z1 to install a generated tool. Approval in the terminal installs')
-  print('    the reviewed build and restarts Z1 into the saved chat.')
-  print('    z1 tool … runs the z2q CLI (build, test, smoke, install, installed)')
+  print('  Noeros Tool SDK')
+  print('    Ask Noeros to install a generated tool. Approval in the terminal installs')
+  print('    the reviewed build and restarts Noeros into the saved chat.')
+  print('    noeros tool … runs the Tool SDK CLI (build, test, smoke, install, installed)')
   print('')
   print('  subagents')
   print('    The `subagent` tool runs a child agent. It is a background launch by')
@@ -4879,7 +4906,7 @@ const oneShot = async (
   // exit code, the main run still does.
   //
   // Limitation (1.5b): a one-shot runs `/agents` *before* its turn, and the
-  // registry is per process, so a fresh `z1 --once "/agents"` lists nothing.
+  // registry is per process, so a fresh `noeros --once "/agents"` lists nothing.
   // It is useful when the same process already delegated (a command plus a
   // prompt: `/agents\n<question>`, or a subsequent read), never as a way to
   // inspect a previous run's children - use the interactive `/agents` for that.
@@ -4903,14 +4930,14 @@ const oneShot = async (
     return 2
   }
   if (split === undefined && unknown === undefined && trimmed.startsWith('/')) {
-    console.error(`chat --once: ${firstName} is an interactive command; run z1 without --once`)
+    console.error(`chat --once: ${firstName} is an interactive command; run noeros without --once`)
     return 2
   }
   if (unknown !== undefined) {
     // Same report as before, now followed by what actually happened to the text
     // under it: stderr, because a one-shot's stdout is the answer and may be
     // piped. The run continues with the question instead of exiting 2.
-    console.error(`chat --once: unknown command ${firstName} · run z1 without --once for the menu`)
+    console.error(`chat --once: unknown command ${firstName} · run noeros without --once for the menu`)
     console.error(dim('the text under it was sent as a prompt'))
   }
   const view = startupView(explicitView)
@@ -5119,7 +5146,32 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   // `--model` and `/model` are instructions that survive a session switch; a
   // model read from a transcript must not silently replace them.
   let modelPinned = explicitModel !== undefined && explicitModel.trim().length > 0
-  const config = loadRuntimeConfig({ cwd: process.cwd(), env: process.env, overrides: { live: true } })
+  const checkpointWorkspace = process.env['Z1_CHECKPOINT_WORKSPACE']
+  const resumeCheckpoint = process.env['Z1_CHECKPOINT_RESUME'] === '1'
+  const checkpointVisits = process.env['Z1_CHECKPOINT_VISITED']
+  delete process.env['Z1_CHECKPOINT_WORKSPACE']
+  delete process.env['Z1_CHECKPOINT_RESUME']
+  delete process.env['Z1_CHECKPOINT_VISITED']
+  const origin = loadRuntimeConfig({ cwd: process.cwd(), env: process.env, overrides: { live: true } })
+  let activeCheckpointBranch: CheckpointBranch | undefined
+  if (checkpointWorkspace !== undefined) {
+    const source = await createRuntime(origin)
+    try {
+      activeCheckpointBranch = await source.reopenCheckpointBranch(checkpointWorkspace)
+    } finally {
+      await source.close()
+    }
+    process.chdir(activeCheckpointBranch.workspace)
+  }
+  let visitedCheckpoints: readonly string[] = []
+  if (resumeCheckpoint && activeCheckpointBranch !== undefined) {
+    visitedCheckpoints = activeCheckpointBranch.visitedCheckpoints
+  } else if (checkpointVisits !== undefined) {
+    try {
+      visitedCheckpoints = parseCheckpointVisits(JSON.parse(checkpointVisits)) ?? []
+    } catch {}
+  }
+  const config = activeCheckpointBranch?.runtimeConfig ?? origin
   const browser = new BrowserSession(config.cwd)
   const runtime = await createRuntime(config)
   // This session's delegated children, for `/agents`. In memory on purpose:
@@ -5154,6 +5206,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   const probeApproval: ApprovalService = { request: async () => 'rejected' }
   const canReboot = typeof process.send === 'function' && process.connected
   const canConfirmReboot = canReboot && Boolean(stdin.isTTY) && Boolean(stdout.isTTY)
+  const canForkCheckpoint = canReboot && runtime.checkpointHistoryAvailable
   const probeInstall = canConfirmReboot
     ? createToolInstallSession({ confirm: async () => false, onInstalled() {} })
     : undefined
@@ -5171,7 +5224,8 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   }
   const tools = new ToolStore(
     probeTools,
-    [sessionSubagentToolSchema, ...windowToolSchemas, ...browserToolSchemas, ...phronaToolSchemas, ...(canConfirmReboot ? [rebootSchema] : [])],
+    [sessionSubagentToolSchema, ...windowToolSchemas, ...browserToolSchemas, ...phronaToolSchemas,
+      ...(canConfirmReboot ? [rebootSchema] : []), ...(canForkCheckpoint ? [checkpointSchema] : [])],
     () => listWorkspaceSkills(config.cwd),
   )
   const toolOrdinal = (name: string): number | undefined => {
@@ -5185,14 +5239,14 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
 
   const buildBanner = (): string => {
     const columns = terminalColumns()
-    const brand = stdout.isTTY ? `${paint('38;2;163;230;53', 'z2q')}  ` : ''
+    const brand = stdout.isTTY ? `${paint('38;2;163;230;53', 'Noeros')}  ` : ''
     const lines = [
       `${chatMark(colorEnabled)}  ${brand}${dim(shortPath(config.cwd))}${branch === undefined ? '' : `  ${dim(branch)}`}`,
       `   ${dim('/help for commands · /exit to quit')}`,
     ]
     return columns < 8 ? lines.map(line => fit(line, columns)).join('\n') : box(lines, columns - 4)
   }
-  // The shell line that launched z1 is exactly one row above the cursor. Only
+  // The shell line that launched noeros is exactly one row above the cursor. Only
   // pinned mode may take it: with `Z1_PINNED=off` or `Z1_TRAY=off` the banner is
   // printed into the normal buffer and erasing the row above would blank the
   // user's previous shell line for no reason.
@@ -5255,13 +5309,13 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
    * no session is created or resumed until the user actually says something.
    *
    * Every store failure is caught: a read-only checkout, a corrupt transcript
-   * or a session from a newer z1 must leave a working chat, not a crash.
+   * or a session from a newer noeros must leave a working chat, not a crash.
    */
   let reportedSessionError: string | undefined
   const sessionFailure = (what: string, error: unknown): void => {
     const line =
       error instanceof SessionTooNewError
-        ? `session · ${what}: written by a newer z1 (schemaVersion ${String(error.schemaVersion)}) and not readable here`
+        ? `session · ${what}: written by a newer noeros (schemaVersion ${String(error.schemaVersion)}) and not readable here`
         : `session · ${what}: ${error instanceof Error ? error.message : String(error)}`
     // Report once per distinct problem: a read-only root would otherwise print
     // the same line before every turn.
@@ -5280,6 +5334,18 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   }
 
   let currentSession: Session | undefined
+  const branchSessionFile = activeCheckpointBranch === undefined ? undefined : join(config.cwd, '.noeros', 'branch-session')
+  const branchTranscript = (): string | undefined => {
+    if (branchSessionFile === undefined) return undefined
+    try {
+      const id = readFileSync(branchSessionFile, 'utf8').trim()
+      return /^s_[0-9A-Za-z-]{8,64}$/.test(id) ? id : undefined
+    } catch {
+      return undefined
+    }
+  }
+  let branchChatId = branchTranscript()
+  let pendingBranchContext = branchChatId === undefined || resumeCheckpoint ? activeCheckpointBranch?.restoredContext : undefined
   /** Sessions created here without an explicit name; the first turn titles them. */
   const pendingTitles = new Set<string>()
   /** The rows of the last printed listing; numbers resolve against it. */
@@ -5662,6 +5728,14 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       })
       sessions.setCurrent(created.meta.id)
       currentSession = created
+      if (branchSessionFile !== undefined && branchChatId === undefined) {
+        try {
+          writeFileSync(branchSessionFile, created.meta.id, { flag: 'wx', mode: 0o600 })
+          branchChatId = created.meta.id
+        } catch {
+          branchChatId = branchTranscript() ?? created.meta.id
+        }
+      }
       pendingTitles.add(created.meta.id)
       return created
     } catch (error) {
@@ -5694,7 +5768,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       if (error instanceof SessionClearedError) {
         void browser.close().catch(() => {})
         // The transcript's generation moved on while this turn ran, so it was
-        // cleared elsewhere: another z1 process on this repository, or a
+        // cleared elsewhere: another noeros process on this repository, or a
         // hand-edited file. (`/clear` here cannot be it — a turn owns the
         // prompt.) The turn is dropped: no append, no snapshot, no
         // `sessionFailure`, because nothing failed — the conversation is gone.
@@ -5720,7 +5794,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       }
       if (isUnknownSessionError(error)) {
         // The directory behind this handle is gone: `/sessions delete` from
-        // another z1, a deleted `z1/sessions`, a hand-cleaned repository. Unlike
+        // another noeros, a deleted `z1/sessions`, a hand-cleaned repository. Unlike
         // a cleared transcript there is nothing to reload, and it is not a
         // per-turn fluke either — every later turn would fail on the same id,
         // with `sessionFailure`'s once-per-problem dedup hiding the repeats, so
@@ -5919,7 +5993,32 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
     say(dim(question))
     return composer.ask(question)
   }
-  let restart: { origin: 'manual' } | { origin: 'agent'; sessionId?: string; resumeRunId?: string } | undefined
+  let restart: { origin: 'manual' } | { origin: 'agent'; sessionId?: string; resumeRunId?: string }
+    | { origin: 'checkpoint'; workspace?: string; resume?: true; sourceSessionId?: string } | undefined
+  const checkpointSession = (id: string | undefined): string | undefined =>
+    activeCheckpointBranch !== undefined && (id === branchChatId || id === undefined)
+      ? activeCheckpointBranch.sessionId : id
+  const switchCheckpoint = (workspace?: string, resume?: true, sourceSessionId?: string): void => {
+    if (restart !== undefined) return
+    restart = { origin: 'checkpoint', workspace, resume, sourceSessionId }
+  }
+  const controlsForChat = (id: string | undefined, visited: readonly string[] = []): CheckpointControls | undefined => {
+    const sessionId = checkpointSession(id)
+    if (!canForkCheckpoint || sessionId === undefined) return undefined
+    return {
+      visitedCheckpoints: visited,
+      list: () => runtime.listCheckpoints({ sessionId }, 100),
+      async fork(checkpoint, reason, continuation) {
+        const turnClosing = () => restart !== undefined || activeAbort?.signal.aborted === true
+        if (turnClosing()) throw new Error('This turn is closing')
+        const opened = await runtime.forkCheckpoint({
+          source: { sessionId }, checkpoint, reason, continuation, model, visitedCheckpoints: visited,
+          originalSessionId: activeCheckpointBranch?.originalSessionId ?? (activeCheckpointBranch === undefined ? id : undefined),
+        })
+        if (!turnClosing()) switchCheckpoint(opened.workspace, true)
+      },
+    }
+  }
   let activeSavedRunId: string | undefined
   const chooseWithoutComposer = (question: string, signal?: AbortSignal, labels?: ChoiceLabels): Promise<boolean> => new Promise(resolve => {
     // The readline editor normally consumes the same raw key events.
@@ -5999,7 +6098,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   const rebootForChat = (sessionId: string | undefined) => canConfirmReboot
     ? async (reason: string): Promise<boolean> => {
         if (currentSession?.meta.id !== sessionId) return false
-        const allowed = await confirmConsoleAction('Restart Z1 and continue this task?', () =>
+        const allowed = await confirmConsoleAction('Restart Noeros and continue this task?', () =>
           say(dim(`reboot · ${literalText(reason)}`)))
         if (!allowed || currentSession?.meta.id !== sessionId) return false
         requestAgentRestart(sessionId)
@@ -6014,7 +6113,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
     const installer = createToolInstallSession({
       async confirm(proposal) {
         if (currentSession?.meta.id !== sessionId) return false
-        const allowed = await confirmConsoleAction('Install this tool and restart Z1 to continue?', () => {
+        const allowed = await confirmConsoleAction('Install this tool and restart Noeros to continue?', () => {
           say(`Install ${literalText(proposal.name)}@${literalText(proposal.version)} in this workspace`)
           for (const line of proposal.capabilities.lines) say(`  ${literalText(line.replace(/\p{C}/gu, ' '))}`)
           if (proposal.smoke.skipped !== undefined) say(dim('  Runtime samples were skipped because the tool requests permissions.'))
@@ -6053,7 +6152,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   }
 
   /**
-   * Read `.z1/plan.json` again, for the footer, the post-turn row and `/plan`.
+   * Read `.noeros/plan.json` again, for the footer, the post-turn row and `/plan`.
    *
    * The console reads the plan and never writes it (`plan-state.ts` has no write
    * path): the agent owns the document, and a console edit would be a second
@@ -6344,7 +6443,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       try {
         const api = await loadZ2q()
         if (api.inspectToolInstallation === undefined || api.uninstallTool === undefined) {
-          say(red('tools · build the latest z2q-tool-sdk to enable uninstall'))
+          say(red('tools · build the latest noeros-tool-sdk to enable uninstall'))
           return
         }
         const installation = await api.inspectToolInstallation(config.cwd, name)
@@ -6408,7 +6507,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       } catch (error) {
         const stderr = error instanceof Error && 'stderr' in error ? String(error.stderr) : ''
         const detail = stderr.trim().split('\n').slice(-6).join('\n')
-        say(red(detail || 'Phrona build failed. Run npm run build:phrona in the Z1 CLI checkout for the build log.'))
+        say(red(detail || 'Phrona build failed. Run npm run build:phrona in the Noeros CLI checkout for the build log.'))
       }
       return
     }
@@ -6841,6 +6940,116 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   type CommandResult = 'continue' | 'exit'
   type CommandHandler = (raw: string, rest: string) => CommandResult | Promise<CommandResult>
   let pendingClipboardImages: DraftImage[] = []
+  let listedCheckpoints: readonly CheckpointSummary[] = []
+  let listedCheckpointSession: string | undefined
+  let listedBranches: readonly CheckpointBranchSummary[] = []
+  const checkpointText = (value: string): string => literalText(value.replace(/\p{C}/gu, ' '))
+
+  const handleCheckpointCommand = async (rest: string): Promise<CommandResult> => {
+    try {
+      const sessionId = checkpointSession(currentSession?.meta.id)
+      if (sessionId === undefined) {
+        say(dim('checkpoints · start or reopen a conversation first'))
+        return 'continue'
+      }
+      if (rest === '') {
+        listedCheckpoints = await runtime.listCheckpoints({ sessionId }, 100)
+        listedCheckpointSession = sessionId
+        const ready = listedCheckpoints.filter((entry) => entry.complete)
+        if (composer !== undefined && canForkCheckpoint && ready.length > 0) {
+          composer.openSessionMenu('Checkpoints · Enter opens a branch', ready.map((entry) => ({
+            id: entry.checkpoint, name: checkpointText(entry.title || entry.tools.join(', ') || 'Checkpoint'),
+            detail: `${entry.checkpoint.slice(0, 10)} · ${String(entry.tools.length)} calls`, current: false, archived: false, color: 112,
+          })), (id) => deliverLine(`/checkpoints fork ${id}`))
+          const incomplete = listedCheckpoints.length - ready.length
+          if (incomplete > 0) say(dim(`checkpoints · ${String(incomplete)} partial snapshots are view-only`))
+        } else if (listedCheckpoints.length === 0) {
+          say(dim('checkpoints · no tool groups saved yet'))
+        } else {
+          for (const [index, entry] of listedCheckpoints.entries()) {
+            say(`${String(index + 1).padStart(3)}  ${entry.checkpoint.slice(0, 10)}  ${entry.complete ? 'ready' : 'partial'}  ${checkpointText(entry.title || entry.tools.join(', '))}`)
+          }
+        }
+        return 'continue'
+      }
+      const match = /^fork\s+(\S+)(?:\s+([\s\S]+))?$/.exec(rest)
+      if (match === null || !canForkCheckpoint) {
+        say(dim(canForkCheckpoint ? `usage: ${usageText('/checkpoints')}` : 'checkpoints · start Noeros through the launcher with checkpoint storage enabled'))
+        return 'continue'
+      }
+      const ref = match[1]!
+      const controls = controlsForChat(currentSession?.meta.id)
+      if (controls === undefined) throw new Error('This conversation has no checkpoint stream')
+      const rows = listedCheckpointSession === sessionId && listedCheckpoints.length > 0
+        ? listedCheckpoints : await controls.list()
+      const checkpoint = /^[0-9a-f]{40}$/i.test(ref) ? ref
+        : selectCheckpoint(rows, /^\d{1,3}$/.test(ref) ? Number(ref) - 1 : ref).checkpoint
+      const reason = match[2]?.trim() || 'Return to this checkpoint and continue with a different approach.'
+      const request = history.findLast((message) => message.role === 'user' && !isHostMessage(message.content))?.content
+      say(dim(`Opening checkpoint ${checkpoint.slice(0, 10)}…`))
+      await controls.fork(checkpoint, reason, request)
+      await cancelChildrenForExit()
+      return 'exit'
+    } catch (error) {
+      say(red(`checkpoints · ${checkpointText(error instanceof Error ? error.message : String(error))}`))
+      return 'continue'
+    }
+  }
+
+  const handleBranchCommand = async (rest: string): Promise<CommandResult> => {
+    try {
+      if (rest === '') {
+        listedBranches = await runtime.listCheckpointBranches()
+        if (composer !== undefined && canReboot && (listedBranches.length > 0 || activeCheckpointBranch !== undefined)) {
+          const items: SessionMenuItem[] = listedBranches.map((entry) => ({
+            id: entry.id, name: checkpointText(entry.handoff.split('\n')[0]!.replace(/^Reason: /, '')).slice(0, 80),
+            detail: `${entry.id.slice(0, 15)} · ${entry.checkpoint.slice(0, 10)}`,
+            current: entry.id === activeCheckpointBranch?.sessionId, archived: false, color: 112,
+          }))
+          if (activeCheckpointBranch !== undefined) items.unshift({
+            id: 'original', name: 'Original workspace', detail: checkpointText(origin.cwd),
+            current: false, archived: false, color: 255,
+          })
+          composer.openSessionMenu('Checkpoint branches', items, (id) =>
+            deliverLine(id === 'original' ? '/branches original' : `/branches open ${id}`))
+        } else if (listedBranches.length === 0) {
+          say(dim('branches · no checkpoint branches'))
+        } else {
+          for (const [index, entry] of listedBranches.entries()) {
+            say(`${String(index + 1).padStart(3)}  ${entry.id.slice(0, 15)}  ${checkpointText(entry.handoff.split('\n')[0]!)}`)
+          }
+        }
+        return 'continue'
+      }
+      if (!canReboot) throw new Error('Start Noeros through the launcher to switch workspaces')
+      if (rest === 'original') {
+        if (activeCheckpointBranch === undefined) {
+          say(dim('branches · already in the original workspace'))
+          return 'continue'
+        }
+        switchCheckpoint(undefined, undefined, activeCheckpointBranch.originalSessionId)
+      } else {
+        const match = /^open\s+(\S+)$/.exec(rest)
+        if (match === null) {
+          say(dim(`usage: ${usageText('/branches')}`))
+          return 'continue'
+        }
+        const ref = match[1]!
+        const rows = listedBranches.length > 0 ? listedBranches : await runtime.listCheckpointBranches()
+        const selected = /^\d+$/.test(ref) ? [rows[Number(ref) - 1]].filter((row) => row !== undefined)
+          : rows.filter((row) => row.id.startsWith(ref))
+        if (selected.length !== 1) throw new Error('Choose an existing branch by number or an unambiguous ID')
+        if (selected[0]!.id === activeCheckpointBranch?.sessionId) return 'continue'
+        const opened = await runtime.reopenCheckpointBranch(selected[0]!.workspace)
+        switchCheckpoint(opened.workspace)
+      }
+      await cancelChildrenForExit()
+      return 'exit'
+    } catch (error) {
+      say(red(`branches · ${checkpointText(error instanceof Error ? error.message : String(error))}`))
+      return 'continue'
+    }
+  }
 
   /**
    * One handler per name; `COMMANDS` above is the only list. The dispatcher
@@ -6848,6 +7057,8 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
    * both report the table's text instead of a second copy of it.
    */
   const handlers: Record<string, CommandHandler> = {
+    '/checkpoints': (_raw, rest) => handleCheckpointCommand(rest),
+    '/branches': (_raw, rest) => handleBranchCommand(rest),
     '/paste': async (): Promise<CommandResult> => {
       if (composer !== undefined) {
         await composer.pasteClipboard()
@@ -6890,7 +7101,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
     },
     '/reboot': async (): Promise<CommandResult> => {
       if (!canReboot) {
-        say(red('reboot · start Z1 through the z1 launcher to enable restarting'))
+        say(red('reboot · start Noeros through the noeros launcher to enable restarting'))
         return 'continue'
       }
       restart = { origin: 'manual' }
@@ -7031,7 +7242,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
     },
     '/plan': (_raw, rest) => {
       // Read-only: the handler renders the file and returns. Nothing here
-      // writes `.z1/plan.json`, on purpose — the agent is its only writer.
+      // writes `.noeros/plan.json`, on purpose — the agent is its only writer.
       printPlan(rest)
       return 'continue'
     },
@@ -7126,8 +7337,9 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
   // at revision N must not earn a post-turn row for not having changed.
   const startupPlan = refreshPlan()
   if (startupPlan.kind === 'ok') lastPlanRevision = startupPlan.plan.revision
-  const reopenId = process.env['Z1_REOPEN_SESSION']
+  const reopenId = process.env['Z1_REOPEN_SESSION'] ?? branchChatId
   if (reopenId !== undefined) switchSession(reopenId)
+  let checkpointResumePending = resumeCheckpoint && activeCheckpointBranch !== undefined
   const resumeRunId = process.env['Z1_RESUME_RUN']
   delete process.env['Z1_RESUME_RUN']
   let resumePending = canReboot && resumeRunId !== undefined && currentSession !== undefined &&
@@ -7154,7 +7366,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
 
   try {
     for (;;) {
-      if (closed && pendingLines.length === 0) break
+      if (closed && pendingLines.length === 0 && !checkpointResumePending) break
       composer?.setBusy(false)
       // Another session may have changed the policy while this one waited.
       tools.reloadPrefs()
@@ -7177,14 +7389,18 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       // A trailing backslash continues on the next line in the readline path
       // (a pipe, or `Z1_TRAY=off`); the composer has a real newline key.
       const resumeAfterRestart = resumePending
+      const resumeAfterCheckpoint = checkpointResumePending
       resumePending = false
-      let line = resumeAfterRestart ? REBOOT_CONTINUATION_PROMPT : ''
+      checkpointResumePending = false
+      let line = resumeAfterCheckpoint
+        ? checkpointContinuation(config.cwd, activeCheckpointBranch?.continuation)
+        : resumeAfterRestart ? REBOOT_CONTINUATION_PROMPT : ''
       let images: readonly DraftImage[] = []
-      if (!resumeAfterRestart && composer !== undefined) {
+      if (!resumeAfterRestart && !resumeAfterCheckpoint && composer !== undefined) {
         const submission = await nextLine('')
         line = submission.text
         images = submission.images
-      } else if (!resumeAfterRestart) {
+      } else if (!resumeAfterRestart && !resumeAfterCheckpoint) {
         for (;;) {
           const promptText = rl?.terminal === true ? (line.length === 0 ? dim('> ') : dim('… ')) : ''
           const { text: chunk } = await nextLine(promptText)
@@ -7207,8 +7423,11 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
       // report is supplied privately in the turn's seed. The heading opens a
       // frame for the main agent's response without inventing a user message.
       const autoDelivery = line === AUTO_DELIVERY_LINE
-      const automated = autoDelivery || resumeAfterRestart
-      if (resumeAfterRestart) {
+      const automated = autoDelivery || resumeAfterRestart || resumeAfterCheckpoint
+      if (resumeAfterCheckpoint) {
+        tail.startTurn(CHECKPOINT_CONTINUATION_ROW)
+        say('')
+      } else if (resumeAfterRestart) {
         tail.startTurn(REBOOT_CONTINUATION_ROW)
         say('')
       } else if (autoDelivery) {
@@ -7279,6 +7498,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
         continue
       }
       if (!automated && composer === undefined) pendingClipboardImages = []
+      if (!automated) visitedCheckpoints = []
       if (!automated && composer !== undefined) tail.printUser(line, true)
       for (const image of images) {
         const { width, height } = image.content.header
@@ -7301,11 +7521,13 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
         // The first prompt of a conversation creates its session; later prompts
         // keep using it. A store failure returns undefined and the turn still runs.
         const activeSession = ensureSession()
+        const sessionId = checkpointSession(activeSession?.meta.id)
         const toolInstall = installForChat(activeSession?.meta.id)
         const handle = await runtime.beginRun({
           approval,
           model,
           skills: emptySkillSurface(),
+          ...(sessionId === undefined ? {} : { hookContext: { sessionId } }),
           ...(toolInstall === undefined ? {} : { toolInstall }),
         })
         // From here until the turn settles, a child that ends cannot be in this
@@ -7324,7 +7546,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
           cwd: config.cwd,
           browser,
           ...(stdin.isTTY && stdout.isTTY ? { confirmBrowserHandoff } : {}),
-          // The store may have failed to open: the section then names `.z1/`
+          // The store may have failed to open: the section then names `.noeros/`
           // only, instead of a transcript directory this process never saw.
           sessionRoot: sessions?.root,
           // `history` is the transcript this turn replays, so it is the count the
@@ -7343,6 +7565,10 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
           images,
           confirmReboot: rebootForChat(activeSession?.meta.id),
           isRestarting: () => restart !== undefined,
+          checkpointControls: controlsForChat(activeSession?.meta.id, visitedCheckpoints),
+          ...(pendingBranchContext === undefined ? {} : { restoredContext: pendingBranchContext }),
+          ...(resumeAfterCheckpoint && activeCheckpointBranch?.continuation !== undefined
+            ? { checkpointRequest: activeCheckpointBranch.continuation } : {}),
           ...(toolInstall === undefined ? {} : { toolInstall }),
         })
         forceCompact = false
@@ -7356,6 +7582,7 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
           activeSession === undefined
             ? true
             : saveTurn(activeSession, outcome.history, outcome.runId)
+        if (kept && outcome.status === 'completed') pendingBranchContext = undefined
         const savedRequest = currentSession?.messages.findLast(message => message.role === 'user')
         const savedCurrentTurn =
           kept && currentSession?.meta.runs.at(-1) === outcome.runId && savedRequest?.content === line
@@ -7419,10 +7646,19 @@ const interactive = async (explicitModel: string | undefined, explicitView: View
     }
   }
   if (restart) {
+    if (restart.origin === 'checkpoint') {
+      await notifyLauncher({
+        model: modelLabel(model), checkpointWorkspace: restart.workspace, checkpointResume: restart.resume,
+        sessionId: restart.sourceSessionId,
+      })
+      return
+    }
     const sessionId = currentSession?.meta.id
     await notifyLauncher({
       sessionId,
       model: modelPinned ? modelLabel(model) : undefined,
+      checkpointWorkspace: activeCheckpointBranch?.workspace,
+      ...(visitedCheckpoints.length === 0 ? {} : { checkpointVisited: visitedCheckpoints }),
       ...(restart.origin === 'agent' ? {
         resumeRequested: true,
         resumeRunId: restart.sessionId === sessionId ? restart.resumeRunId : undefined,

@@ -22,8 +22,9 @@ import { loadViewPreference, resolveViewMode, saveViewPreference, viewPreference
 const base = mkdtempSync(join(tmpdir(), 'z1-view-prefs-'))
 const home = join(base, 'home')
 mkdirSync(home, { recursive: true })
-const originalHome = process.env['HOME']
-process.env['HOME'] = home
+const homeVariable = process.platform === 'win32' ? 'USERPROFILE' : 'HOME'
+const originalHome = process.env[homeVariable]
+process.env[homeVariable] = home
 
 type Env = Record<string, string | undefined>
 
@@ -34,14 +35,25 @@ assert.equal(
   resolve('relative/view.json'),
   'a relative override is resolved, not joined to a config dir',
 )
-assert.equal(viewPreferencePath({ XDG_CONFIG_HOME: '/tmp/xdg' }), join('/tmp/xdg', 'z1', 'view.json'))
-assert.equal(viewPreferencePath({ XDG_CONFIG_HOME: '' }), join(home, '.config', 'z1', 'view.json'))
-assert.equal(viewPreferencePath({}), join(home, '.config', 'z1', 'view.json'))
+assert.equal(viewPreferencePath({ XDG_CONFIG_HOME: '/tmp/xdg' }), join('/tmp/xdg', 'noeros', 'view.json'))
+assert.equal(viewPreferencePath({ XDG_CONFIG_HOME: '' }), join(home, '.config', 'noeros', 'view.json'))
+assert.equal(viewPreferencePath({}), join(home, '.config', 'noeros', 'view.json'))
 assert.equal(
   viewPreferencePath({ Z1_VIEW_FILE: '/tmp/one.json', XDG_CONFIG_HOME: '/tmp/xdg' }),
   resolve('/tmp/one.json'),
   'Z1_VIEW_FILE wins over XDG_CONFIG_HOME',
 )
+
+const configHome = join(base, 'config')
+const legacyFile = join(configHome, 'z1', 'view.json')
+const currentFile = join(configHome, 'noeros', 'view.json')
+mkdirSync(join(configHome, 'z1'), { recursive: true })
+writeFileSync(legacyFile, JSON.stringify({ schemaVersion: 1, mode: 'compact' }))
+assert.equal(loadViewPreference({ XDG_CONFIG_HOME: configHome }).mode, 'compact')
+mkdirSync(join(configHome, 'noeros'), { recursive: true })
+writeFileSync(currentFile, JSON.stringify({ schemaVersion: 1, mode: 'full' }))
+assert.equal(loadViewPreference({ XDG_CONFIG_HOME: configHome }).mode, 'full')
+assert.equal(viewPreferencePath({ NOEROS_VIEW_FILE: currentFile, Z1_VIEW_FILE: legacyFile }), currentFile)
 
 // -------------------------------------------------------------------- load
 const missing = join(base, 'missing.json')
@@ -109,8 +121,8 @@ assert.deepEqual(saveViewPreference('compact', { Z1_VIEW_FILE: saved }), { ok: t
 assert.equal(saveViewPreference('full', { Z1_VIEW_FILE: saved }).ok, true)
 assert.equal(loadViewPreference({ Z1_VIEW_FILE: saved }).mode, 'full')
 
-if (process.getuid?.() === 0) {
-  console.log('skip: read-only directory check is meaningless as root')
+if (process.platform === 'win32' || process.getuid?.() === 0) {
+  console.log('skip: POSIX directory modes are not enforced for this process')
 } else {
   const locked = join(base, 'locked')
   mkdirSync(locked)
@@ -179,7 +191,7 @@ const envWithFile: Env = { Z1_VIEW_FILE: file }
   const resolved = resolveViewMode({ env: { ...envWithFile, Z1_VIEW: 'verbose' }, tty: false })
   assert.equal(resolved.mode, 'medium')
   assert.equal(resolved.source, 'env')
-  assert.match(resolved.error ?? '', /Z1_VIEW must be compact, medium or full/)
+  assert.match(resolved.error ?? '', /NOEROS_VIEW must be compact, medium or full/)
 }
 {
   const resolved = resolveViewMode({ env: { Z1_VIEW_FILE: corrupt }, tty: true })
@@ -192,7 +204,7 @@ const envWithFile: Env = { Z1_VIEW_FILE: file }
   assert.deepEqual(resolved, { mode: 'full', source: 'pipe' }, 'a broken file is not read for a pipe')
 }
 
-if (originalHome === undefined) delete process.env['HOME']
-else process.env['HOME'] = originalHome
+if (originalHome === undefined) delete process.env[homeVariable]
+else process.env[homeVariable] = originalHome
 
 console.log('PASS: view-prefs.test.mts (path, load, save, permissions, resolve precedence and pipe rule)')

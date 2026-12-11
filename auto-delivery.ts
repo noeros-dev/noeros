@@ -25,7 +25,7 @@
  * pasted line is trimmed of it by no normal editing path. It is a *sentinel*,
  * never shown to anyone.
  */
-export const AUTO_DELIVERY_LINE = '\u0000z1-auto-deliver\u0000'
+export const AUTO_DELIVERY_LINE = '\u0000noeros-auto-deliver\u0000'
 
 /**
  * What the automated turn asks the parent, replacing the sentinel. It names

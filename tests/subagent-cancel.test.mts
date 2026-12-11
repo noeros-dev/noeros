@@ -3,9 +3,9 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { SqliteJournal } from '../../z1-sdk/z1/packages/journal/lib/index.js'
-import { createBuiltinRegistry } from '../../z1-sdk/z1/packages/nodes/lib/index.js'
-import { createMockRuntimeServices } from '../../z1-sdk/z1/packages/runtime/lib/index.js'
+import { SqliteJournal } from '../../noeros-sdk/noeros/packages/journal/lib/index.js'
+import { createBuiltinRegistry } from '../../noeros-sdk/noeros/packages/nodes/lib/index.js'
+import { createMockRuntimeServices } from '../../noeros-sdk/noeros/packages/runtime/lib/index.js'
 
 import { composeSubagentService } from '../subagent-host.ts'
 import { ToolState } from '../tool-state.ts'

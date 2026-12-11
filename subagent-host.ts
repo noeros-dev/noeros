@@ -1,5 +1,5 @@
 /**
- * z1-cli host side of `@z1/subagent`.
+ * Noeros CLI host side of `@noeros/subagent`.
  *
  * The package owns grant resolution, the child graph and the physically
  * restricted child tool service. This module only adapts the CLI's live
@@ -9,7 +9,7 @@
  *   session limit even though the delegation tool is rebuilt for every turn;
  * - the installed inventory plus the `/tools` ceiling, excluding the
  *   `subagent` tool itself (a child cannot be granted delegation);
- * - child node and module approvals are `deny` (`@z1/subagent` has no parent
+ * - child node and module approvals are `deny` (`@noeros/subagent` has no parent
  *   delegation prompt in v1, so the host does not ask for one);
  * - the call-only `/tools` guard, which re-reads the preference file on every
  *   forwarded child call.

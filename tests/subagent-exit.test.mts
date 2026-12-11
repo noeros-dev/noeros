@@ -13,7 +13,7 @@
  *   from outside.
  * - The **kill belongs to the SDK, not to this test.** The child's run handle
  *   has a `dispose()` that is the only thing which reaps the grandchild, and
- *   that `dispose()` is called by `@z1/subagent` (its `finish()` →
+ *   that `dispose()` is called by `@noeros/subagent` (its `finish()` →
  *   `setup.child.dispose()`), never by this file. The test asserts the SDK
  *   disposed the handle *and* that the pid is gone.
  * - The exit path is `stopChildrenOnExit` (`exit-policy.ts`), the same function
@@ -30,10 +30,10 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
-import { SqliteJournal } from '../../z1-sdk/z1/packages/journal/lib/index.js'
-import { createBuiltinRegistry } from '../../z1-sdk/z1/packages/nodes/lib/index.js'
-import { createMockRuntimeServices } from '../../z1-sdk/z1/packages/runtime/lib/index.js'
-import { runProcess, killRunProcessesFor } from '../../z1-sdk/z1/packages/node-host/lib/index.js'
+import { SqliteJournal } from '../../noeros-sdk/noeros/packages/journal/lib/index.js'
+import { createBuiltinRegistry } from '../../noeros-sdk/noeros/packages/nodes/lib/index.js'
+import { createMockRuntimeServices } from '../../noeros-sdk/noeros/packages/runtime/lib/index.js'
+import { runProcess, killRunProcessesFor } from '../../noeros-sdk/noeros/packages/node-host/lib/index.js'
 
 import { AgentRegistry } from '../agents.ts'
 import { stopChildrenOnExit } from '../exit-policy.ts'

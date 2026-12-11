@@ -95,7 +95,7 @@ try {
     const file = files[0]
     assert.equal(file?.truncated, true, 'a 40 KiB file is cut')
     assert.ok(
-      file.text.includes('[z1: AGENTS.md truncated at 32768 bytes]'),
+      file.text.includes('[noeros: AGENTS.md truncated at 32768 bytes]'),
       'the cut is visible, with the real limit in it',
     )
     assert.ok(file.text.startsWith('a'.repeat(1024)), 'the kept part is the head')
@@ -105,7 +105,7 @@ try {
     )
     assert.ok(file.bytes < PER_FILE_BYTES + 128, 'the record spends the kept bytes, not the file size')
     assert.ok(
-      projectContextText(files, root).includes('[z1: AGENTS.md truncated at 32768 bytes]'),
+      projectContextText(files, root).includes('[noeros: AGENTS.md truncated at 32768 bytes]'),
       'the marker reaches the section',
     )
   }
@@ -181,11 +181,11 @@ try {
     assert.equal(files[0]?.path, join(root, 'near', PROJECT_CONTEXT_FILE), 'the nearest file is the survivor')
     const text = projectContextText(files, root)
     assert.ok(
-      text.includes('[z1: 1 earlier project context file omitted: 2 KiB budget: AGENTS.md]'),
+      text.includes('[noeros: 1 earlier project context file omitted: 2 KiB budget: AGENTS.md]'),
       'the omission is named, counted and sized',
     )
-    assert.ok(text.startsWith('[z1:'), 'the marker leads the section')
-    assert.ok(text.indexOf('[z1:') < text.indexOf('## Project context'), 'it comes before the heading')
+    assert.ok(text.startsWith('[noeros:'), 'the marker leads the section')
+    assert.ok(text.indexOf('[noeros:') < text.indexOf('## Project context'), 'it comes before the heading')
     assert.ok(!text.includes('a'.repeat(1024)), 'the dropped file contributes nothing')
   }
 
@@ -220,12 +220,12 @@ try {
     const text = projectContextText(files, root)
     assert.notEqual(text, '', 'an empty chain that dropped a file still speaks')
     assert.ok(
-      text.startsWith('[z1: 1 earlier project context file omitted:'),
+      text.startsWith('[noeros: 1 earlier project context file omitted:'),
       'the marker leads the section',
     )
     assert.equal(
       text,
-      '[z1: 1 earlier project context file omitted: 1000 bytes budget: AGENTS.md]',
+      '[noeros: 1 earlier project context file omitted: 1000 bytes budget: AGENTS.md]',
       'and it is the whole section',
     )
   }
@@ -308,7 +308,7 @@ try {
     assert.equal(files.length, 1, 'a 1 MiB file is still carried')
     assert.equal(files[0]?.truncated, true, 'and cut at the ceiling')
     assert.equal(head(files[0]?.text ?? '').length, PER_FILE_BYTES, 'the kept prefix is the ceiling')
-    assert.ok(files[0].text.endsWith('[z1: AGENTS.md truncated at 32768 bytes] …'), 'the marker closes it')
+    assert.ok(files[0].text.endsWith('[noeros: AGENTS.md truncated at 32768 bytes] …'), 'the marker closes it')
     assert.ok(files[0].bytes < PER_FILE_BYTES + 128, 'the record stays near the ceiling')
   }
 
@@ -371,7 +371,7 @@ try {
     )
     assert.ok(!cut.text.includes('\r'), 'no CR survives the cut')
     assert.ok(!cut.text.includes('\uFFFD'), 'and no character is halved')
-    assert.ok(cut.text.includes('[z1: AGENTS.md truncated at 32768 bytes]'), 'the marker is there')
+    assert.ok(cut.text.includes('[noeros: AGENTS.md truncated at 32768 bytes]'), 'the marker is there')
 
     // A cut landing right after a lone CR must not leave that CR before the
     // marker: a bare CR in the prompt is a line break nobody wrote.
@@ -396,7 +396,7 @@ try {
     const text = projectContextText(files, root)
     assert.notEqual(text, '', 'the project section is not empty')
     assert.ok(text.includes('### AGENTS.md'), 'the block is there')
-    assert.ok(text.includes('[z1: AGENTS.md truncated at 32768 bytes]'), 'the marker is the honest part')
+    assert.ok(text.includes('[noeros: AGENTS.md truncated at 32768 bytes]'), 'the marker is the honest part')
   }
 
   // ------------------------------ 17. the stack budget the section asks for

@@ -15,7 +15,7 @@ process.env['Z1_SKILLS_FILE'] = join(root, 'skills.json')
 delete process.env['Z1_TRUST_CONFIG']
 
 function skill(root: string, name: string, requirements?: string): void {
-  const dir = join(root, '.z1', 'skills', name)
+  const dir = join(root, '.noeros', 'skills', name)
   mkdirSync(dir, { recursive: true })
   const requires = requirements === undefined ? '' : `requires-tools: ${requirements}\n`
   writeFileSync(join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: Example skill\n${requires}---\nBody of ${name}.\n`)

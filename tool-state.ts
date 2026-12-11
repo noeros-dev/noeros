@@ -14,7 +14,7 @@
  * - the installed inventory (a worker RPC) is reloaded on `/tools refresh`, on
  *   an unknown selector, and once per turn — never per graph iteration;
  * - the enablement overlay (a sync, ~20 µs file read) is re-read at the top of
- *   every loop iteration and on every tool call, so another z1 session's
+ *   every loop iteration and on every tool call, so another noeros session's
  *   `/tools off` takes effect without a restart.
  *
  * Numbers in `/tools off 3` are bound to the revision the list was printed at;
@@ -44,9 +44,9 @@ export type ToolSchema = Awaited<ReturnType<ToolService['list']>>[number]
  * model) but never deleted: a tombstone for a tool the host recreates on the
  * next start is noise, not a decision.
  *
- * `tool.create` mirrors `TOOL_CREATE_NAME` in `@z1/tool-creator`; the engine
+ * `tool.create` mirrors `TOOL_CREATE_NAME` in `@noeros/tool-creator`; the engine
  * adds it only when `Z1_TOOL_CREATOR` is on. `env.keys` mirrors
- * `ENV_KEYS_TOOL_NAME` in `@z1/env-keys`, which the bootstrap composes into
+ * `ENV_KEYS_TOOL_NAME` in `@noeros/env-keys`, which the bootstrap composes into
  * every run that has a workspace. Host schemas such as `subagent` are system by
  * construction and are added from the constructor argument.
  */
@@ -461,7 +461,7 @@ export class ToolState {
     if (state !== 'enabled') {
       const action = state === 'deleted' ? 'restore' : 'on'
       throw new Error(
-        `tool "${name}" is ${state}. Run /tools ${action} ${name} in z1 to allow it again.`,
+        `tool "${name}" is ${state}. Run /tools ${action} ${name} in noeros to allow it again.`,
       )
     }
   }

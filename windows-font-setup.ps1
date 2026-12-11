@@ -71,10 +71,10 @@ $fragment = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\z1
 [IO.Directory]::CreateDirectory($fragment) | Out-Null
 $profile = [ordered]@{
     guid = '{5d2242e9-69a8-47e0-9a63-dc20f183aa77}'
-    name = 'Z1 (OpenMono)'
+    name = 'Noeros (OpenMono)'
     commandline = 'cmd.exe /d /c call "' + $launcher + '"'
     font = @{ face = 'OpenMono Nerd' }
 }
 $json = @{ profiles = @($profile) } | ConvertTo-Json -Depth 4
 [IO.File]::WriteAllText((Join-Path $fragment 'z1-openmono.json'), $json + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
-Write-Output 'OpenMono Nerd is ready. Open Z1 (OpenMono) from the Windows Terminal tab menu.'
+Write-Output 'OpenMono Nerd is ready. Open Noeros (OpenMono) from the Windows Terminal tab menu.'

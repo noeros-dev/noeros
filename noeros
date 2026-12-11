@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+here="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+exec "${NOEROS_NODE:-${Z1_NODE:-node}}" "$here/noeros.mjs" "$@"

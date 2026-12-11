@@ -36,13 +36,13 @@ import { displayCells, stripAnsi } from '../width.ts'
 
 const workspaces: string[] = []
 
-/** A scratch workspace, so a read can never touch this checkout's `.z1/`. */
+/** A scratch workspace, so a read can never touch this checkout's `.noeros/`. */
 function workspace(contents?: string): string {
   const root = mkdtempSync(join(tmpdir(), 'z1-plan-'))
   workspaces.push(root)
   if (contents !== undefined) {
-    mkdirSync(join(root, '.z1'), { recursive: true })
-    writeFileSync(join(root, '.z1', 'plan.json'), contents)
+    mkdirSync(join(root, '.noeros'), { recursive: true })
+    writeFileSync(join(root, '.noeros', 'plan.json'), contents)
   }
   return root
 }
@@ -121,7 +121,7 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
   assert.equal(missing.kind, 'missing', 'no file is a value, not an error')
   assert.deepEqual(
     planNoticeLines(missing),
-    ['plan · none in this workspace (.z1/plan.json)'],
+    ['plan · none in this workspace (.noeros/plan.json)'],
     'a plan nobody wrote is one line, never an empty table',
   )
   assert.deepEqual(
@@ -130,10 +130,10 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
     'a workspace that does not exist is missing too',
   )
 
-  // A `.z1` that is a file rather than a directory is the same answer.
+  // A `.noeros` that is a file rather than a directory is the same answer.
   const notADir = mkdtempSync(join(tmpdir(), 'z1-plan-'))
   workspaces.push(notADir)
-  writeFileSync(join(notADir, '.z1'), 'not a directory')
+  writeFileSync(join(notADir, '.noeros'), 'not a directory')
   assert.equal(readPlanFile(notADir).kind, 'missing', 'ENOTDIR reads as missing')
 }
 
@@ -149,7 +149,7 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
   )
   const lines = planNoticeLines(file)
   assert.equal(lines.length, 1, 'exactly one line for a corrupt plan')
-  assert.ok(lines[0]?.startsWith('plan · cannot read .z1/plan.json: '), 'one `plan ·` prefixed line')
+  assert.ok(lines[0]?.startsWith('plan · cannot read .noeros/plan.json: '), 'one `plan ·` prefixed line')
   assert.ok(!lines[0]?.includes('\n'), 'never a second line')
   // The document itself must not be quoted back at the terminal.
   assert.ok(!lines[0]?.includes('schemaVersion'), 'the message carries no part of the document')
@@ -186,8 +186,8 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
   const file = readPlanFile(workspace(json({ schemaVersion: 2, revision: 1, tasks: [] })))
   assert.equal(file.kind, 'error')
   if (file.kind !== 'error') throw new Error('unreachable')
-  assert.equal(file.message, '.z1/plan.json has schemaVersion 2; this build reads 1')
-  assert.deepEqual(planNoticeLines(file), ['plan · .z1/plan.json has schemaVersion 2; this build reads 1'])
+  assert.equal(file.message, '.noeros/plan.json has schemaVersion 2; this build reads 1')
+  assert.deepEqual(planNoticeLines(file), ['plan · .noeros/plan.json has schemaVersion 2; this build reads 1'])
 
   const absent = readPlanFile(workspace(json({ revision: 1, tasks: [] })))
   assert.equal(absent.kind, 'error')
@@ -207,7 +207,7 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
     if (file.kind !== 'error') throw new Error('unreachable')
     assert.equal(
       file.message,
-      `.z1/plan.json has schemaVersion of the wrong type (${kind}); this build reads 1`,
+      `.noeros/plan.json has schemaVersion of the wrong type (${kind}); this build reads 1`,
       `${JSON.stringify(value)} is a wrong type, not an absent field`,
     )
     assert.ok(!file.message.includes('no schemaVersion'), 'and it never claims the field is missing')
@@ -236,7 +236,7 @@ function everyLine(subject: Plan, render: PlanRenderOptions): readonly string[] 
 
   // A directory where the file belongs is an error value, never a throw.
   const directory = workspace()
-  mkdirSync(join(directory, '.z1', 'plan.json'), { recursive: true })
+  mkdirSync(join(directory, '.noeros', 'plan.json'), { recursive: true })
   const asDirectory = readPlanFile(directory)
   assert.equal(asDirectory.kind, 'error', 'a directory reads as an error, not as a crash')
 }

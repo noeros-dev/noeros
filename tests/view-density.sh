@@ -10,7 +10,7 @@
 # must print all three.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAT="$(cd "$HERE/.." && pwd)/chat.ts"
 PTY="$HERE/pty-run.py"
@@ -41,7 +41,7 @@ trap cleanup EXIT INT TERM
 
 env_args=(
   "Z1_MODEL=mock/mock-1"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 assert_no_esc() { # file label
@@ -211,7 +211,7 @@ FAKE_ENV=(
   "Z1_MODEL=fake/fake-1"
   "FAKE_API_KEY=x"
   "Z1_PROVIDERS=[{\"id\":\"fake\",\"envKey\":\"FAKE_API_KEY\",\"baseURL\":\"http://127.0.0.1:$PORT/v1\"}]"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 run_pty() { # repo out input mode db view-file
@@ -283,7 +283,7 @@ FAIL_PORT="$(cat "$tmp/fail-port")"
     env Z1_VIEW=medium Z1_PINNED=off "Z1_MODEL=fake/fake-1" "FAKE_API_KEY=x" \
     "Z1_PROVIDERS=[{\"id\":\"fake\",\"envKey\":\"FAKE_API_KEY\",\"baseURL\":\"http://127.0.0.1:$FAIL_PORT/v1\"}]" \
     "Z1_VIEW_FILE=$tmp/fail-view.json" "Z1_DB=$tmp/fail.db" "Z1_TOOLS_FILE=$tmp/fail-tools.json" \
-    "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}" \
+    "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}" \
     "$TSX" "$CHAT" ) || {
   echo "FAIL: the failure pty run did not exit" >&2
   exit 1

@@ -1,7 +1,7 @@
-# z1-cli
+# Noeros CLI
 
-A local terminal UI for the **z1 graph agent**. It is a thin console around
-[`z1-sdk`](https://github.com/ayzitix/z1-sdk): the SDK provides the agent graph, runtime, tools and
+A local terminal UI for the **noeros graph agent**. It is a thin console around
+[`noeros-sdk`](https://github.com/ayzitix/z1-sdk): the SDK provides the agent graph, runtime, tools and
 storage; this repository provides the interactive terminal experience — a pinned
 composer, streamed markdown, slash commands, approvals and a pipeable one-shot
 mode.
@@ -10,19 +10,20 @@ It is **not** the SDK, a package, or a server. There is no build step: `chat.ts`
 is executed directly by `tsx` and imports the SDK from a local checkout.
 
 ```
-z1-cli/
+noeros-cli/
 ├── chat.ts          the CLI: composer, transcript, markdown renderer, commands
 ├── view.ts          pure `/view` formatter: families, groups, compact plate
 ├── view-prefs.ts    the global `/view` preference file
 ├── plan-state.ts    pure `/plan` reader and renderer: no write path at all
-├── tools.ts         `z1 tools` — list tools exposed by installed modules
+├── tools.ts         `noeros tools` — list tools exposed by installed modules
 ├── tool-policy.ts   enabled / disabled / deleted overlay shared by both
 ├── README.md
 └── .gitignore
 ```
 
 Runtime data (SQLite database, installed modules, proposals) is **not** part of
-this repository. By default it lives in `~/.local/share/z1/`.
+this repository. Workspace state lives in `.noeros/`, and the user's modules
+and signing key live under `~/.noeros/`.
 
 ## Status
 
@@ -35,20 +36,20 @@ Keep the two checkouts side by side; that layout is discovered at runtime, not
 compiled into the source:
 
 ```bash
-git clone https://github.com/ayzitix/z1-sdk z1-sdk
-git clone https://github.com/ayzitix/z1-cli z1-cli
+git clone https://github.com/ayzitix/z1-sdk noeros-sdk
+git clone https://github.com/ayzitix/z1-cli noeros-cli
 ```
 
-`z1-cli` finds the SDK through `Z1_SDK_REPO`, then a sibling `../z1-sdk`, then
-`./z1-sdk` under the current directory. No absolute path is compiled in; a
-checkout moved elsewhere only needs `Z1_SDK_REPO` (or the sibling layout).
+`noeros-cli` finds the SDK through `NOEROS_SDK_REPO`, then a sibling `../noeros-sdk`, then
+`./noeros-sdk` under the current directory. No absolute path is compiled in; a
+checkout moved elsewhere only needs `NOEROS_SDK_REPO` (or the sibling layout).
 
 ## Requirements
 
 - **Node.js 24.9+** (the SDK's `engines` requirement).
-- A **built `z1-sdk` checkout** containing `z1/packages/bootstrap`, `agent`,
+- A **built `noeros-sdk` checkout** containing `noeros/packages/bootstrap`, `agent`,
   `runtime`, `graph` and the rest, plus `node_modules` and `lib/`
-  (`pnpm install`, then `pnpm -C z1 build`).
+  (`pnpm install`, then `pnpm build`).
 - **`tsx`**, taken from the SDK checkout's `node_modules/tsx/dist/cli.mjs`.
 - An API key in the environment — `RIVER_API_KEY` (default provider) or
   `OPENAI_API_KEY`. Keys are read from the environment only; never put them in
@@ -61,51 +62,45 @@ checkout moved elsewhere only needs `Z1_SDK_REPO` (or the sibling layout).
 The repository ships two launchers that resolve the same SDK:
 
 ```bash
-./z1                 # POSIX
-z1.cmd               # Windows (Node 24 on PATH, or set Z1_NODE)
+bash ./noeros                 # POSIX
+noeros.cmd               # Windows (Node 24 on PATH, or set NOEROS_NODE)
 ```
 
-Set `Z1_SDK_REPO` when the two checkouts are not siblings:
+Set `NOEROS_SDK_REPO` when the two checkouts are not siblings:
 
 ```powershell
-$env:Z1_SDK_REPO = "C:\path\to\z1-sdk"
-.\z1.cmd --once "hello"
+$env:NOEROS_SDK_REPO = "C:\path\to\noeros-sdk"
+.\noeros.cmd --once "hello"
 ```
 
-On Windows, run `z1.cmd --setup-font` once to install the bundled OpenMono Nerd
-fonts for your account and add the **Z1 (OpenMono)** profile to Windows Terminal.
-Open that profile from the new-tab menu, or run `wt new-tab -p "Z1 (OpenMono)"`.
-Setup works offline and gives the Z1 profile its own font setting.
+On Windows, run `noeros.cmd --setup-font` once to install the bundled OpenMono Nerd
+fonts for your account and add the **Noeros (OpenMono)** profile to Windows Terminal.
+Open that profile from the new-tab menu, or run `wt new-tab -p "Noeros (OpenMono)"`.
+Setup works offline and gives the Noeros profile its own font setting.
 
 The bundle contains the unmodified regular, bold, italic and bold italic
 TrueType fonts from [OpenMono Nerd 1.001](https://github.com/anomalyco/openmono/releases/tag/v1.001).
 The font license is included in [fonts/OFL.txt](fonts/OFL.txt).
 
-Without a launcher, run the file directly (the runtime config keeps the
-`@z1/*` type-only imports out of module resolution):
-
-```bash
-"${Z1_SDK_REPO:-../z1-sdk}/node_modules/tsx/dist/cli.mjs" \
-  --tsconfig tsconfig.runtime.json chat.ts
-```
+You can also run the launcher directly with `node noeros.mjs`.
 
 ## Run
 
 ```bash
-z1                  # interactive console
-z1 chat             # same
-z1 "prompt"         # one turn, same UI, then exit
-z1 ask "prompt"     # same, explicit
-z1 tools            # names, or name<TAB>disabled|deleted, from installed modules
-z1 run ...          # full SDK CLI (run, tree, fork, memory, module, serve, ...)
-z1 --view compact   # start in a density; also works with --once
-z1 --help           # usage, including the subagent and --once behaviour
+noeros                  # interactive console
+noeros chat             # same
+noeros "prompt"         # one turn, same UI, then exit
+noeros ask "prompt"     # same, explicit
+noeros tools            # names, or name<TAB>disabled|deleted, from installed modules
+noeros run ...          # full SDK CLI (run, tree, fork, memory, module, serve, ...)
+noeros --view compact   # start in a density; also works with --once
+noeros --help           # usage, including the subagent and --once behaviour
 ```
 
 A pipe works too:
 
 ```bash
-printf 'summarise this repo\n/exit\n' | z1
+printf 'summarise this repo\n/exit\n' | noeros
 ```
 
 ## Browser and background servers
@@ -114,11 +109,11 @@ printf 'summarise this repo\n/exit\n' | z1
 On Windows x64, the first `open` or `handoff` downloads a pinned official
 BrowserOS Neo release, checks its SHA-256 digest, and extracts the browser to
 `native/browser-navigator/browseros-neo/`. It uses about 500 MiB unpacked.
-The main browser stores its profile in `.z1/browser/profile` in the workspace,
-including cookies and site data. Closing Z1 or switching browser modes keeps
-that profile. Subagents use temporary profiles. Z1 defaults Neo's browser
+The main browser stores its profile in `.noeros/browser/profile` in the workspace,
+including cookies and site data. Closing Noeros or switching browser modes keeps
+that profile. Subagents use temporary profiles. Noeros defaults Neo's browser
 interface to dark, respects a saved Appearance choice, and requests a dark
-theme from websites. Run `npm ci` in the Z1 CLI checkout to install the
+theme from websites. Run `npm ci` in the Noeros CLI checkout to install the
 Playwright library that drives Neo.
 
 | Action | Arguments and behavior |
@@ -131,13 +126,13 @@ Playwright library that drives Neo.
 | `tabs` | List, open, select, or close tabs with `tabAction`. Pass `index` for selection and optionally `url` for a new tab. |
 | `resize` | Set the viewport with `viewport: { width, height }`. In a visible session, also resize the browser window. |
 | `console`, `network`, `evaluate` | Inspect recent console or network activity, or run `expression` in the current page. |
-| `screenshot` | Use when the snapshot omits needed details or the task depends on layout or appearance. Saves a PNG to `.z1/screenshots/` and attaches it for a vision model. |
-| `handoff` | In an interactive main chat, pass a `reason` and optionally a `url` for a manual step. Finish in the visible browser and select **Continue** in Z1. |
+| `screenshot` | Use when the snapshot omits needed details or the task depends on layout or appearance. Saves a PNG to `.noeros/screenshots/` and attaches it for a vision model. |
+| `handoff` | In an interactive main chat, pass a `reason` and optionally a `url` for a manual step. Finish in the visible browser and select **Continue** in Noeros. |
 | `close` | End the current browser session and keep the main workspace profile. |
 
 The overall deadline is 30 seconds per call, or 180 seconds for `open` so
 the first call can install Neo. Set `timeoutMs` to override this deadline.
-If it expires during a page action, Z1 closes the browser to stop that action.
+If it expires during a page action, Noeros closes the browser to stop that action.
 Use `status` to check the session and reopen the page if needed. Manual
 handoff has a separate four-minute limit.
 
@@ -160,17 +155,17 @@ user and assistant message text. The input box briefly confirms the copy.
 
 ## Images on Windows
 
-Copy an image or one image file, press **Ctrl+V** in the Z1 composer, then
+Copy an image or one image file, press **Ctrl+V** in the Noeros composer, then
 press Enter to send it with your prompt. You can also type `/paste` to attach
 an image from the clipboard. If Windows Terminal reserves Ctrl+V for its own
 paste action, use `/paste` or add this entry to its `keybindings` array to
-pass the key through to Z1:
+pass the key through to Noeros:
 
 ```json
 { "keys": "ctrl+v", "id": null }
 ```
 
-For a file on disk, use `z1 --once "Describe this image" --image photo.png`.
+For a file on disk, use `noeros --once "Describe this image" --image photo.png`.
 Choose a vision-capable model to view attachments. Images are stored in the
 journal and attached to saved messages by digest.
 
@@ -179,23 +174,49 @@ with a title to capture a specific window. Ambiguous matches ask for a more
 specific title. Capture renders only the requested window, including when
 another window covers it. A minimized window is briefly restored without
 taking focus and minimized again after capture. When Windows Terminal is in the
-foreground, interactive Z1 also briefly minimizes its own terminal and restores
+foreground, interactive Noeros also briefly minimizes its own terminal and restores
 it when the capture finishes. Applications that refuse capture report an error.
-The PNG is saved under `.z1/screenshots/` and returned to a vision model for
+The PNG is saved under `.noeros/screenshots/` and returned to a vision model for
 inspection.
+
+## Local state
+
+Noeros keeps workspace state under `.noeros/`, including transcripts, plans,
+checkpoint history, the browser profile, screenshots, background output, and
+run logs. The default user state is under `~/.noeros/`.
+
+Close older Noeros or Z1 processes before opening a workspace with the new
+build. Noeros moves the old `.z1/` directory on startup. If both directories
+exist, it moves entries that have no matching destination and combines skill
+folders by pack name. If the same state exists in both places, it stops
+before overwriting anything and prints the conflicting paths. The old
+`.z1-sessions` marker and checkpoint IDs are still recognized.
+
+The `com.z1.tools@0.5.4` module uses the new state location. Approve that
+version when upgrading an existing module store. Explicit storage overrides
+outside the migrated directory stay where they are.
+
+Tool Creator uses `.noeros/tools` for installed tools and
+`.noeros/proposals` for drafts. The updated Tool SDK moves the old
+`.z2q` entries and keeps existing approval records. If a tool or draft is
+already present at both destinations, the move stops before replacing it.
 
 ## Skills
 
-Place `SKILL.md` in `skills/<name>/` or `.z1/skills/<name>/` in the repository
+The CLI also loads existing `.z1/skills` and `~/.z1/skills`. Noeros settings
+default to the `noeros` directory under your user config home and fall back to
+an existing file under `z1`.
+
+Place `SKILL.md` in `skills/<name>/` or `.noeros/skills/<name>/` in the repository
 or workspace.
-Use `~/.z1/skills/<name>/SKILL.md` for personal skills shared across projects.
+Use `~/.noeros/skills/<name>/SKILL.md` for personal skills shared across projects.
 When names match, project skills take precedence over personal skills and
-`.z1/skills` takes precedence over plain `skills`. Within either project
+`.noeros/skills` takes precedence over plain `skills`. Within either project
 layout, the nearest workspace copy wins.
 
-`z1 tools` and `/tools` show each skill as `skill.<name>` with the `✦ skill` marker.
+`noeros tools` and `/tools` show each skill as `skill.<name>` with the `✦ skill` marker.
 Use `/tools off skill.<name>` to turn it off and `/tools on skill.<name>` to
-restore the default. The skill is a set of instructions Z1 supplies to the model.
+restore the default. The skill is a set of instructions Noeros supplies to the model.
 
 ```markdown
 ---
@@ -207,17 +228,17 @@ requires-tools: [read]
 Read the project index before exploring individual files.
 ```
 
-Z1 automatically includes enabled personal and project skills on each turn.
-The optional `requires-tools` field tells Z1 which unavailable tools to
+Noeros automatically includes enabled personal and project skills on each turn.
+The optional `requires-tools` field tells Noeros which unavailable tools to
 flag to the model. Tool permissions still apply. The combined skill
 context is capped at 32 KiB.
 
-## Tools from z2q
+## Noeros Tool SDK
 
-`tool.create` reviews and builds a proposal. In an interactive Z1 chat, the
+`tool.create` reviews and builds a proposal. In an interactive Noeros chat, the
 agent can pass its proposal ID to `tool.install`. The terminal shows the tool
 version and requested permissions. Choose **Yes** to install the approved build
-and automatically restart Z1. The launcher reopens the saved chat and resumes
+and automatically restart Noeros. The launcher reopens the saved chat and resumes
 the task from the conversation and tool results. Choose **No** or press **Esc** to decline.
 
 When calling `tool.create`, describe the new tool's arguments, defaults and
@@ -225,19 +246,19 @@ expected JSON in `purpose`. Pass each sample as the argument object the tool wil
 receive, such as `"examples": [{}, {"format": "unix"}]` for a clock. The creator
 also gives the model writing the code a runnable template and QuickJS API notes.
 
-The manual `z1 tool install <proposalDir>` command is also available. Z1 finds
-the z2q checkout via `Z1_TOOL_SDK_PATH`, a sibling `../z1-tool-sdk`, or
-`./z1-tool-sdk`.
+The manual `noeros tool install <proposalDir>` command is also available. Noeros finds
+the Tool SDK checkout via `NOEROS_TOOL_SDK_PATH`, a sibling `../noeros-tool-sdk`, or
+`./noeros-tool-sdk`.
 
 ```bash
-z1 tool --help
-z1 tool installed
-z1 tool build examples/find-todos
-z1 tool run examples/find-todos --args '{"glob":"**/*.ts"}' --workspace .
-z1 tool install .z2q/proposals/tool.find-todos-1-1795640390307
+noeros tool --help
+noeros tool installed
+noeros tool build examples/find-todos
+noeros tool run examples/find-todos --args '{"glob":"**/*.ts"}' --workspace .
+noeros tool install .noeros/proposals/tool.find-todos-1-1795640390307
 ```
 
-Z1 smoke-tests proposals that request zero filesystem, process, network, or
+Noeros smoke-tests proposals that request zero filesystem, process, network, or
 environment permissions. Proposals that ask for any of those permissions get
 static review and a build, and the confirmation screen identifies that runtime
 samples were skipped.
@@ -270,7 +291,7 @@ settle before leaving.
 With `--once` there is no next turn, so a background child's answer could never
 be delivered. By default `--once` waits for every background child, prints each
 one's final status on stderr, and exits; the exit code is still the main run's.
-Set `Z1_NO_WAIT=1` to leave them running instead: the run ids are printed and
+Set `NOEROS_NO_WAIT=1` to leave them running instead: the run ids are printed and
 the process exits at once, and the rows stay `running` until the next start
 reaps them.
 
@@ -281,20 +302,20 @@ repo.
 
 | Variable | Meaning |
 | --- | --- |
-| `Z1_MODEL` | `provider/model`, e.g. `river/deepseek-ai/DeepSeek-V4.1-Flash`. Defaults by available key, then `mock/mock-1`. |
-| `Z1_DB` | SQLite database path. Default `~/.local/share/z1/runs.db`. |
-| `Z1_MODULES_DIR` | Installed modules directory. Default `~/.z1/modules`. |
-| `Z1_CONTEXT_WINDOW` | Context window in tokens (default `128000`). |
-| `Z1_MAX_STEPS` | Max graph steps per turn; `0`/`off` means the SDK ceiling (10000). |
-| `Z1_TOOLS_FILE` | Tool enablement overlay. Default `$XDG_CONFIG_HOME/z1/tools.json` (usually `~/.config/z1/tools.json`). |
-| `Z1_VIEW` | `compact`, `medium` or `full`; overrides the preference file for this run. A bad value is an error. |
-| `Z1_VIEW_FILE` | Density preference file. Default `$XDG_CONFIG_HOME/z1/view.json` (usually `~/.config/z1/view.json`). |
-| `Z1_SESSIONS_DIR` | Override the session root. Default: `.z1/transcripts/` in the project. |
+| `NOEROS_MODEL` | `provider/model`, e.g. `river/deepseek-ai/DeepSeek-V4.1-Flash`. Defaults by available key, then `mock/mock-1`. |
+| `NOEROS_DB` | SQLite database path. Default `.noeros/runs.db` in the workspace. |
+| `NOEROS_MODULES_DIR` | Installed modules directory. Default `~/.noeros/modules`. |
+| `NOEROS_CONTEXT_WINDOW` | Context window in tokens (default `128000`). |
+| `NOEROS_MAX_STEPS` | Max graph steps per turn; `0`/`off` means the SDK ceiling (10000). |
+| `NOEROS_TOOLS_FILE` | Tool enablement overlay. Default `$XDG_CONFIG_HOME/noeros/tools.json` (usually `~/.config/noeros/tools.json`). |
+| `NOEROS_VIEW` | `compact`, `medium` or `full`; overrides the preference file for this run. A bad value is an error. |
+| `NOEROS_VIEW_FILE` | Density preference file. Default `$XDG_CONFIG_HOME/noeros/view.json` (usually `~/.config/noeros/view.json`). |
+| `NOEROS_SESSIONS_DIR` | Override the session root. Default: `.noeros/transcripts/` in the project. |
 | `NO_COLOR` | Disable all colour when set (any value). |
-| `Z1_TRAY=off` | Plain readline UI instead of the pinned tray; also used for pipes. |
-| `Z1_NO_WAIT=1` | `--once` does not wait for background subagents; prints their run ids and exits. Any other value (including unset) keeps the default: wait, report each child's status on stderr, then exit. |
-| `Z1_PINNED=off` | Keep the tray but use normal scrollback instead of the alternate screen. |
-| `Z1_UI_DEBUG` | Append UI debug events to that file path. |
+| `NOEROS_TRAY=off` | Plain readline UI instead of the pinned tray; also used for pipes. |
+| `NOEROS_NO_WAIT=1` | `--once` does not wait for background subagents; prints their run ids and exits. Any other value (including unset) keeps the default: wait, report each child's status on stderr, then exit. |
+| `NOEROS_PINNED=off` | Keep the tray but use normal scrollback instead of the alternate screen. |
+| `NOEROS_UI_DEBUG` | Append UI debug events to that file path. |
 
 ## What works
 
@@ -320,12 +341,12 @@ repo.
 - **Context control**: `/context`, `/compact`, `/window`, `/steps`, with a live
   context percentage in the status row.
 - **Tool density**: bare `/view` opens a three-row arrow picker above the
-  composer (a numbered list in a pipe or `Z1_TRAY=off`); `1`/`2`/`3` and
+  composer (a numbered list in a pipe or `NOEROS_TRAY=off`); `1`/`2`/`3` and
   `c`/`m`/`f` select directly. `compact` shows only the model's prose, one live
   `⬡ working · N tools` plate, errors and the terminal row; `medium` folds
   consecutive same-family calls into one line and never folds a write; `full`
-  is the per-call transcript. The choice is global in `~/.config/z1/view.json`
-  (default `medium`); a pipe gets plain `full` unless `Z1_VIEW`/`--view` says
+  is the per-call transcript. The choice is global in `~/.config/noeros/view.json`
+  (default `medium`); a pipe gets plain `full` unless `NOEROS_VIEW`/`--view` says
   otherwise.
 - **Approvals**: tool approval requests appear inline as a `y/n` question and the
   draft is restored afterwards. In `--once`/non-interactive mode approvals are
@@ -342,10 +363,10 @@ repo.
 - **Tool control**: `/tools` opens a picker over the composer, styled like the
   slash menu. Use `↑`/`↓` to select, `Enter` to toggle availability, `Delete`
   to request uninstall, and `Esc` to close. Disabling a tool saves a preference
-  in `~/.config/z1/tools.json`
+  in `~/.config/noeros/tools.json`
   and shared by every session. The footer shows `tools <enabled>/<installed>`,
   or `?` when the inventory could not be read.
-  Pipes and `Z1_TRAY=off` keep a numbered text list instead of the picker.
+  Pipes and `NOEROS_TRAY=off` keep a numbered text list instead of the picker.
 - **Tool awareness**: every turn's system prompt lists the enabled tool names
   with a count, or says `None` when everything is off. The wire `tools` array
   carries the full schemas only when at least one tool is enabled; with none
@@ -372,7 +393,7 @@ repo.
   conversation in place: same session id, name and colour, `messageCount: 0`,
   and the next prompt appends to that same session. The transcript is authoritative;
   `runs.db` is only provenance. `--once` never creates a session.
-- **Pipes and `Z1_TRAY=off`**: readline path with `\` line continuation, no
+- **Pipes and `NOEROS_TRAY=off`**: readline path with `\` line continuation, no
   alternate screen and no escape sequences emitted; `Ctrl-C` cancels a run.
 
 ## Sessions
@@ -380,12 +401,12 @@ repo.
 `/reboot` restarts the console and reopens the saved session at the input prompt.
 When the agent requests a restart with `reboot`, the terminal shows its reason
 and asks for confirmation. After an approved restart, the agent continues
-from the saved conversation and tool results. A denied request leaves Z1 running.
+from the saved conversation and tool results. A denied request leaves Noeros running.
 
 The transcript lives with the project:
 
 ```
-<project>/.z1/transcripts/
+<project>/.noeros/transcripts/
   .gitignore          # "*" + "!.gitignore"
   .z1-sessions        # ownership marker
   latest.json
@@ -396,18 +417,18 @@ The transcript lives with the project:
 ```
 
 The transcript folder is added to `.git/info/exclude`. A marked legacy store
-can move from `z1/` to `.z1/transcripts/` when the session store opens. If the
-new location is occupied, Z1 preserves the old data. `Z1_SESSIONS_DIR` still
-overrides the default. If the default is unavailable, Z1 can use a project
-store under `~/.local/share/z1/projects/`. Messages are the source of truth,
+can move from `z1/` to `.noeros/transcripts/` when the session store opens. If the
+new location is occupied, Noeros preserves the old data. `NOEROS_SESSIONS_DIR` still
+overrides the default. If the default is unavailable, Noeros can use a project
+store under `~/.noeros/projects/` or `$XDG_DATA_HOME/noeros/projects/`. Messages are the source of truth,
 and `meta.runs` links them to `runs.db`.
 
 In a terminal, `/sessions` opens the same kind of arrow picker as `/tools`:
 `↑`/`↓` select, `Enter` switches, `r` renames, `d`/`Delete` deletes (after a
-confirmation), `Esc` closes. Pipes and `Z1_TRAY=off` get the numbered text list
+confirmation), `Esc` closes. Pipes and `NOEROS_TRAY=off` get the numbered text list
 instead. Each row starts with a coloured `⬢`; a new session stores its colour in
 `meta.color`, and an older transcript gets a stable colour derived from its id
-on first open. The first `z1` turn asks the current model for a
+on first open. The first `noeros` turn asks the current model for a
 2–6 word title from the first user message; a failed or too-long answer keeps
 the readable first-line fallback. Titles are stored in `meta.json`, so they
 survive a restart. Switching a session replays its user and assistant messages
@@ -415,8 +436,22 @@ into the visible transcript (tool results stay in the JSONL), so the opened
 conversation is readable instead of a blank screen. Selecting the session that
 is already open is a no-op — it does not append a second copy — and opening a
 different session replaces the pinned transcript instead of stacking both.
-With `Z1_PINNED=off` the terminal owns scrollback, so switching appends there;
+With `NOEROS_PINNED=off` the terminal owns scrollback, so switching appends there;
 selecting the same session is still a no-op.
+
+## Checkpoints and branches
+
+Build the checkpoint backend once from the SDK checkout with `cargo build --locked --release --manifest-path noeros/packages/checkpoints/native/Cargo.toml`. The launcher picks up that build automatically. An installation can also provide the executable with `NOEROS_CHECKPOINT_STORE_BIN`.
+
+- `/checkpoints` opens the checkpoint picker. In a pipe it prints numbered rows. Select a ready checkpoint or run `/checkpoints fork <number-or-id> [reason]` to continue in a separate workspace.
+- `/branches` opens the branch picker. `/branches open <number-or-id>` switches to a saved branch and `/branches original` returns to the original workspace and conversation.
+- The agent can use the `checkpoint` tool to list steps and fork from a checkpoint ID or a relative step count. After the fork, Noeros opens that workspace and resumes with the restored context, the handoff, and the current request.
+
+During automatic continuation, Noeros remembers which checkpoint IDs the task has already restored across restarts. A repeated fork keeps the current workspace open. A second attempt at the same checkpoint ends that turn. A new user prompt starts a new set of visited checkpoints, and an explicit `/checkpoints fork` is a fresh branch request.
+
+Noeros groups about five completed tool calls into each named checkpoint. It keeps tool groups together and saves any remainder at the end of the turn. Browsing or switching checkpoints adds no checkpoint of its own. Titles use the agent's progress or final response, with file or tool names as a fallback.
+
+Branch catalogs are stored under `~/.noeros/worktrees`. The original workspace and its later history stay available. Only ready checkpoints have a complete snapshot of the captured project files. Partial entries remain visible in the history.
 
 ## Still raw
 
@@ -428,7 +463,7 @@ selecting the same session is still a no-op.
 - Compact hides every tool line, including `write`/`edit`/`shell`, by design.
   Medium is the default because it never collapses a write.
 - No native scrollback or search in the default alternate-screen mode. Use
-  `Z1_PINNED=off` to keep output in the terminal's own scrollback.
+  `NOEROS_PINNED=off` to keep output in the terminal's own scrollback.
 - Mouse selection requires `Shift`+drag; plain drag is captured by the app.
 - Resizing clears the app's history/scrollback; only the live tray is reflowed.
 - Markdown has no syntax highlighting inside code fences.
@@ -438,17 +473,17 @@ selecting the same session is still a no-op.
   emoji sequence can be over-counted, so some lines still waste a column.
 - Nested tables and very wide tables are best-effort; the vertical fallback is
   the escape hatch.
-- Windows is tested for the console with Node 24 and `z1.cmd`; the SDK's
+- Windows is tested for the console with Node 24 and `noeros.cmd`; the SDK's
   symlink-heavy tests still assume a POSIX host.
-- `z1-cli` is a workspace tool, not a published package: it loads the built
-  `z1-sdk` checkout and is relocatable through `Z1_SDK_REPO`, but it is not
+- `noeros-cli` is a workspace tool, not a published package: it loads the built
+  `noeros-sdk` checkout and is relocatable through `NOEROS_SDK_REPO`, but it is not
   installable from npm.
 - `delete` in `/tools` uninstalls all confirmed versions of a tool in the
-  workspace's `.z2q/tools` directory. The original proposal can be used to
+  workspace's `.noeros/tools` directory. The original proposal can be used to
   reinstall it. Use `off` to hide a tool from the agent, including tools supplied
   by shared modules. `/tools restore` still clears older tombstones.
-- Tool policy is enforced by this CLI's tool service. `z1 run`, the HTTP server,
-  Studio and other hosts do not read `~/.config/z1/tools.json`, so the same
+- Tool policy is enforced by this CLI's tool service. `noeros run`, the HTTP server,
+  Studio and other hosts do not read `~/.config/noeros/tools.json`, so the same
   disabled tool can still be reached there.
 - Tool names are global. Two modules exposing the same name share one
   `on`/`off` decision.
@@ -523,7 +558,7 @@ Sixteen dependency-free checks live in `tests/` (no framework, no external
 network; the density pty case uses a loopback OpenAI-compatible server):
 
 ```bash
-SDK="${Z1_SDK_REPO:-../z1-sdk}"
+SDK="${NOEROS_SDK_REPO:-../noeros-sdk}"
 for test in tests/*.test.mts; do
   node "$SDK/node_modules/tsx/dist/cli.mjs" --tsconfig tsconfig.runtime.json "$test"
 done
@@ -546,9 +581,9 @@ hides the call, full keeps it, and `tests/fake-openai.py` returns three `read`
 calls so medium must fold them into `reads · 3`; it also covers a failed read
 and replay under each mode. `view-picker.sh` drives the interactive picker:
 `↓`+`Enter` persists `full`, `Esc` leaves the file untouched, `1` selects
-`compact`, `f` selects `full`, and a pipe / `Z1_TRAY=off` print the numbered
+`compact`, `f` selects `full`, and a pipe / `NOEROS_TRAY=off` print the numbered
 list. `plan-state.test.mts` covers the console's half of the task plan: a
-workspace with no `.z1/plan.json` renders as one line, a corrupt one prints
+workspace with no `.noeros/plan.json` renders as one line, a corrupt one prints
 exactly one error line and throws in neither case, the rows are ordered
 `in_progress`, unblocked `pending`, blocked `pending`, `blocked`, `done`,
 `cancelled`, an exact id wins over a row number, and the post-turn row reads
@@ -580,15 +615,15 @@ Manual checks:
 ```bash
 # Pipe: must exit 0 and emit no ESC bytes. An empty XDG_CONFIG_HOME keeps
 # ~/.config/z1/env from overriding the mock model.
-printf '/exit\n' | XDG_CONFIG_HOME=/tmp/z1-empty Z1_MODEL=mock/mock-1 \
-  Z1_DB=/tmp/z1-test.db Z1_MODULES_DIR=/tmp/z1-modules z1 | grep -c $'\033' || true
+printf '/exit\n' | XDG_CONFIG_HOME=/tmp/z1-empty NOEROS_MODEL=mock/mock-1 \
+  NOEROS_DB=/tmp/z1-test.db NOEROS_MODULES_DIR=/tmp/z1-modules noeros | grep -c $'\033' || true
 
 # Interactive: banner/composer appear, /exit leaves cleanly.
-script -qec 'XDG_CONFIG_HOME=/tmp/z1-empty Z1_MODEL=mock/mock-1 Z1_DB=/tmp/z1-test.db z1' /dev/null
+script -qec 'XDG_CONFIG_HOME=/tmp/z1-empty NOEROS_MODEL=mock/mock-1 NOEROS_DB=/tmp/noeros-test.db noeros' /dev/null
 ```
 
-Use a throwaway `Z1_DB` and `Z1_MODULES_DIR` for smoke tests. The real database
-and modules under `~/.local/share/z1/` are runtime state, not source.
+Use a throwaway `NOEROS_DB` and `NOEROS_MODULES_DIR` for smoke tests. The real database
+and modules under the workspace and user `.noeros/` directories are runtime state.
 
 ## Security
 
@@ -604,5 +639,5 @@ and modules under `~/.local/share/z1/` are runtime state, not source.
 
 ## License
 
-No license file is included. `z1-sdk` is MIT-licensed, but that does not by
+No license file is included. `noeros-sdk` is MIT-licensed, but that does not by
 itself license this repository; add a license before distributing it.

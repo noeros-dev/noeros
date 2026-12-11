@@ -1,5 +1,5 @@
 /**
- * `z1 tools` — list the tools available to the agent: the installed service
+ * `noeros tools` — list the tools available to the agent: the installed service
  * modules plus CLI-composed tools (currently `subagent`), with the enablement
  * decision stored by `/tools` in the console. Not part of the repository.
  * Opens the runtime, borrows the `tools` service for one short run, prints the

@@ -97,7 +97,7 @@ assert.deepEqual(await unavailable.execute({ action: 'status' }), { status: 'clo
 assert.deepEqual(await navigatorTools.call(navigatorSchema.name, { action: 'close' }), { closed: true })
 await assert.rejects(navigatorTools.call(navigatorSchema.name, {
   action: 'handoff', url: 'https://example.com/', reason: 'Sign in',
-}), /main interactive Z1 chat/)
+}), /main interactive Noeros chat/)
 
 let launched = 0
 let signedIn = false

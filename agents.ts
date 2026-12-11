@@ -128,7 +128,7 @@ export const MAX_SUBAGENT_OUTPUT_TEXT = 2_000
 
 /**
  * One line that cannot *begin* at column 0 with a row this block owns, or with
- * the block's own preamble. Same sentinel as `@z1/subagent`'s `result.ts`; a
+ * the block's own preamble. Same sentinel as `@noeros/subagent`'s `result.ts`; a
  * plain space would be stripped by a markdown pass, so it is the invisible
  * separator that survives.
  */

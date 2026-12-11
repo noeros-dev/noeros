@@ -57,11 +57,11 @@ export const PROJECT_CONTEXT_HEADING = '## Project context (AGENTS.md)'
 
 /**
  * The prompt stack's default ceiling, mirrored from
- * `z1-sdk/z1/packages/prompt/src/stack.ts` (`DEFAULT_BUDGET_TOKENS`): what
+ * `noeros-sdk/noeros/packages/prompt/src/stack.ts` (`DEFAULT_BUDGET_TOKENS`): what
  * `buildAgentGraph` uses when the caller passes no `budgetTokens`.
  *
  * Mirroring a default is normally a smell, and here it is a deliberate one: the
- * stack drops the whole `custom` section — every z1-cli section — once the total
+ * stack drops the whole `custom` section — every Noeros CLI section — once the total
  * passes the ceiling, so the CLI has to know the number it is raising.
  */
 export const STACK_BUDGET_TOKENS = 6000
@@ -176,12 +176,12 @@ const cutAtCharacter = (buffer: Buffer, limit: number): Buffer => {
 }
 
 /**
- * What a cut leaves. The same `… [z1: …] …` shape the SDK puts on a clipped
+ * What a cut leaves. The same `… [noeros: …] …` shape the SDK puts on a clipped
  * tool result, on a line of its own: the model has met the form before, so the
  * marker needs no explanation it would have to invent.
  */
 const truncationMarker = (bytes: number): string =>
-  `\n\n… [z1: ${PROJECT_CONTEXT_FILE} truncated at ${String(bytes)} bytes] …`
+  `\n\n… [noeros: ${PROJECT_CONTEXT_FILE} truncated at ${String(bytes)} bytes] …`
 
 /** The budget, worded the way a person reads it: 200 bytes, never `0 KiB`. */
 const budgetLabel = (bytes: number): string =>
@@ -189,7 +189,7 @@ const budgetLabel = (bytes: number): string =>
 
 /** The budget marker: which files did not fit, named the way the blocks are. */
 const omissionMarker = (omission: ProjectContextOmission, root: string | undefined): string =>
-  `[z1: ${String(omission.paths.length)} earlier project context ${omission.paths.length === 1 ? 'file' : 'files'} omitted: ${budgetLabel(omission.bytes)} budget: ${omission.paths.map((path) => projectContextLabel(path, root)).join(', ')}]`
+  `[noeros: ${String(omission.paths.length)} earlier project context ${omission.paths.length === 1 ? 'file' : 'files'} omitted: ${budgetLabel(omission.bytes)} budget: ${omission.paths.map((path) => projectContextLabel(path, root)).join(', ')}]`
 
 /**
  * How many disk bytes are read before the cut is known: `HEAD_BYTES(limit)`.

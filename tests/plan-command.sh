@@ -9,7 +9,7 @@
 # and the file is byte-identical after the session.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAT="$(cd "$HERE/.." && pwd)/chat.ts"
 PTY="$HERE/pty-run.py"
@@ -45,13 +45,13 @@ tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 
 repo="$tmp/repo"
-mkdir -p "$repo/.z1"
+mkdir -p "$repo/.noeros"
 git -C "$repo" init -q
 
 # The same document the brief uses: five tasks, one in progress, one done, one
 # blocked, and `prompt` unblocked. File order is deliberately not row order, so
 # a renderer that forgot `displayOrder` fails the first row.
-cat >"$repo/.z1/plan.json" <<'JSON'
+cat >"$repo/.noeros/plan.json" <<'JSON'
 {
   "schemaVersion": 1,
   "revision": 3,
@@ -69,7 +69,7 @@ cat >"$repo/.z1/plan.json" <<'JSON'
 JSON
 
 plan_sha() { # dir
-  "$PYTHON" - "$1/.z1/plan.json" <<'PY'
+  "$PYTHON" - "$1/.noeros/plan.json" <<'PY'
 import hashlib, sys
 print(hashlib.sha256(open(sys.argv[1], 'rb').read()).hexdigest())
 PY
@@ -77,7 +77,7 @@ PY
 
 env_args=(
   "Z1_MODEL=mock/mock-1"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 run_pty() { # out input dir extra-env...
@@ -137,7 +137,7 @@ PY
 
 # --- 2. the console never writes the plan -------------------------------------
 if [ "$(plan_sha "$repo")" != "$before" ]; then
-  echo "FAIL: /plan changed .z1/plan.json (the console must never write it)" >&2
+  echo "FAIL: /plan changed .noeros/plan.json (the console must never write it)" >&2
   exit 1
 fi
 
@@ -184,14 +184,14 @@ strip "$tmp/none.raw" >"$tmp/none.txt.out"
 "$PYTHON" - "$tmp/none.txt.out" <<'PY' || exit 1
 import sys
 text = open(sys.argv[1], encoding='utf-8').read()
-if 'plan · none in this workspace (.z1/plan.json)' not in text:
+if 'plan · none in this workspace (.noeros/plan.json)' not in text:
     raise SystemExit(f'a workspace without a plan did not say so:\n{text}')
 if 'revision' in text:
     raise SystemExit(f'a missing plan rendered a table:\n{text}')
 PY
-if [ -e "$empty/.z1/plan.json" ]; then
-  echo "FAIL: /plan created .z1/plan.json in a workspace that had none" >&2
+if [ -e "$empty/.noeros/plan.json" ]; then
+  echo "FAIL: /plan created .noeros/plan.json in a workspace that had none" >&2
   exit 1
 fi
 
-echo "PASS: /plan prints the header and rows (current task first), /plan <n|id> opens one task, an unknown reference is one line, a missing plan is one line, and the console never writes .z1/plan.json"
+echo "PASS: /plan prints the header and rows (current task first), /plan <n|id> opens one task, an unknown reference is one line, a missing plan is one line, and the console never writes .noeros/plan.json"

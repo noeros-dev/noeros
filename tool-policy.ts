@@ -1,5 +1,5 @@
 /**
- * Tool enablement shared by the console (`chat.ts`) and `z1 tools`.
+ * Tool enablement shared by the console (`chat.ts`) and `noeros tools`.
  *
  * The installed modules own the tool implementations; this file only keeps a
  * small, name-keyed overlay of what the agent is allowed to see and call:
@@ -67,18 +67,20 @@ const expandHome = (value: string): string =>
   value === '~' ? homedir() : value.startsWith('~/') ? join(homedir(), value.slice(2)) : value
 
 /**
- * `Z1_TOOLS_FILE` overrides the location; otherwise
- * `$XDG_CONFIG_HOME/z1/tools.json`, falling back to `~/.config/z1/tools.json`.
+ * `NOEROS_TOOLS_FILE` overrides the location; otherwise
+ * `$XDG_CONFIG_HOME/noeros/tools.json`, falling back to `~/.config/noeros/tools.json`.
  */
 export const toolPreferencesPath = (env: Record<string, string | undefined> = process.env): string => {
-  const override = env['Z1_TOOLS_FILE']
+  const override = (env['NOEROS_TOOLS_FILE'] ?? env['Z1_TOOLS_FILE'])
   if (override !== undefined && override.trim().length > 0) return resolve(expandHome(override.trim()))
   const configHome = env['XDG_CONFIG_HOME']
   const base =
     configHome !== undefined && configHome.trim().length > 0
       ? expandHome(configHome.trim())
       : join(homedir(), '.config')
-  return join(base, 'z1', 'tools.json')
+  const preferred = join(base, 'noeros', 'tools.json')
+  const legacy = join(base, 'z1', 'tools.json')
+  return !existsSync(preferred) && existsSync(legacy) ? legacy : preferred
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

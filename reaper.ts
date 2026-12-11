@@ -13,7 +13,7 @@
  * - Rows created after `processStart` belong to another live process (or were
  *   started by this one) and are never touched. A row created *before*
  *   `processStart` but still live in another process cannot be told apart from
- *   an orphan: two z1 processes sharing one journal, started at different
+ *   an orphan: two noeros processes sharing one journal, started at different
  *   times, make the newer process reap the older one's live runs. This is a
  *   known limitation of a timestamp-only rule; no column marks the owner.
  * - It runs once per process, and a missing `listRuns`/`updateRun` (an

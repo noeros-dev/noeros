@@ -33,18 +33,20 @@ const expandHome = (value: string): string =>
   value === '~' ? homedir() : value.startsWith('~/') ? join(homedir(), value.slice(2)) : value
 
 /**
- * `Z1_VIEW_FILE` overrides the location; otherwise
- * `$XDG_CONFIG_HOME/z1/view.json`, falling back to `~/.config/z1/view.json`.
+ * `NOEROS_VIEW_FILE` overrides the location; otherwise
+ * `$XDG_CONFIG_HOME/noeros/view.json`, falling back to `~/.config/noeros/view.json`.
  */
 export const viewPreferencePath = (env: Record<string, string | undefined> = process.env): string => {
-  const override = env['Z1_VIEW_FILE']
+  const override = (env['NOEROS_VIEW_FILE'] ?? env['Z1_VIEW_FILE'])
   if (override !== undefined && override.trim().length > 0) return resolve(expandHome(override.trim()))
   const configHome = env['XDG_CONFIG_HOME']
   const base =
     configHome !== undefined && configHome.trim().length > 0
       ? expandHome(configHome.trim())
       : join(homedir(), '.config')
-  return join(base, 'z1', 'view.json')
+  const preferred = join(base, 'noeros', 'view.json')
+  const legacy = join(base, 'z1', 'view.json')
+  return !existsSync(preferred) && existsSync(legacy) ? legacy : preferred
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -115,16 +117,16 @@ export type ViewModeSource = 'flag' | 'env' | 'file' | 'default' | 'pipe'
 export interface ResolvedViewMode {
   mode: ViewMode
   source: ViewModeSource
-  /** A bad `Z1_VIEW` or a corrupt file; the mode is still usable. */
+  /** A bad `NOEROS_VIEW` or a corrupt file; the mode is still usable. */
   error?: string
 }
 
 /**
- * `--view` > `Z1_VIEW` > the file > `medium`.
+ * `--view` > `NOEROS_VIEW` > the file > `medium`.
  *
  * A non-TTY stdout with no explicit source gets `full`: a pipe is a log, and a
  * group line silently replaces records a script may be reading. An explicit
- * `Z1_VIEW` is the opt-in, and is validated rather than silently ignored.
+ * `NOEROS_VIEW` is the opt-in, and is validated rather than silently ignored.
  */
 export const resolveViewMode = (options: {
   env?: Record<string, string | undefined>
@@ -133,14 +135,14 @@ export const resolveViewMode = (options: {
 } = {}): ResolvedViewMode => {
   const env = options.env ?? process.env
   if (options.flag !== undefined) return { mode: options.flag, source: 'flag' }
-  const raw = env['Z1_VIEW']
+  const raw = env['NOEROS_VIEW'] ?? env['Z1_VIEW']
   if (raw !== undefined && raw.trim().length > 0) {
     const mode = parseViewMode(raw)
     if (mode === undefined) {
       return {
         mode: 'medium',
         source: 'env',
-        error: `Z1_VIEW must be compact, medium or full (got "${raw.trim()}")`,
+        error: `NOEROS_VIEW must be compact, medium or full (got "${raw.trim()}")`,
       }
     }
     return { mode, source: 'env' }

@@ -39,7 +39,7 @@ const OPEN_TIMEOUT_MS = 180_000
 
 const browserSchema: ToolSchema = {
   name,
-  description: 'BrowserOS Neo for browsing, local development and debugging. On Windows x64, the first open or handoff installs Neo privately. Start with {"action":"open","url":"https://example.com/"}. Set headless:false for a visible window and devtools:true to open DevTools. The main workspace profile persists in .z1/browser across browser restarts and uses dark mode by default. ' +
+  description: 'BrowserOS Neo for browsing, local development and debugging. On Windows x64, the first open or handoff installs Neo privately. Start with {"action":"open","url":"https://example.com/"}. Set headless:false for a visible window and devtools:true to open DevTools. The main workspace profile persists in .noeros/browser across browser restarts and uses dark mode by default. ' +
     'Each snapshot returns at most 8,000 characters of page text. Use snapshot.nextOffset when text is truncated. If the snapshot still lacks information you need, or the task depends on what the page looks like, call screenshot and inspect the returned image when available. ' +
     'Use a unique CSS selector from the latest snapshot for click, fill, or select. Example: {"action":"fill","selector":"#search","value":"Kyiv"}. Click takes selector alone, fill takes text as value, and select takes the option value. Snapshot again after navigation or after changing the page. Close exits the current browser and keeps the workspace profile. ' +
     'Use status to check whether Neo is ready without starting it. Inspect page.state for a navigation error before interacting with the page. If Neo is closed, reopen the intended page with action:open and its URL in the url field, then take a fresh snapshot. If Neo cannot start, report the cause to the user and stop repeating the same launch. ' +
@@ -386,7 +386,7 @@ class NeoBrowser implements NavigatorBrowser {
   async #screenshot(page: Page, options: BrowserCall): Promise<Json> {
     const image = readImageBytes(await page.screenshot({ type: 'png' }), MAX_IMAGE_BYTES)
     const filename = `browser-${randomUUID()}.png`
-    const path = `.z1/screenshots/${filename}`
+    const path = `.noeros/screenshots/${filename}`
     const directory = await screenshotDirectory(this.workspace)
     options.signal?.throwIfAborted()
     await writeFile(join(directory, filename), image.bytes, { flag: 'wx', mode: 0o600 })
@@ -458,11 +458,11 @@ function diagnosticUrl(value: string): string {
 
 async function workspaceBrowserData(workspace: string): Promise<string> {
   let directory = await realpath(workspace)
-  for (const name of ['.z1', 'browser']) {
+  for (const name of ['.noeros', 'browser']) {
     directory = join(directory, name)
     await mkdir(directory, { recursive: true, mode: 0o700 })
     if (!(await lstat(directory)).isDirectory()) {
-      throw new Error('Browser data must be stored in a regular .z1/browser directory in the workspace.')
+      throw new Error('Browser data must be stored in a regular .noeros/browser directory in the workspace.')
     }
   }
   await writeFile(join(directory, '.gitignore'), '*\n!.gitignore\n', { flag: 'wx', mode: 0o600 }).catch((error: NodeJS.ErrnoException) => {
@@ -494,7 +494,7 @@ async function launchNeo(
   const executablePath = await ensureBrowserOsNeo(signal)
   const { chromium } = await import('playwright')
   const root = await realpath(tmpdir())
-  const data = persistent ? await workspaceBrowserData(workspace) : await mkdtemp(join(root, 'z1-neo-session-'))
+  const data = persistent ? await workspaceBrowserData(workspace) : await mkdtemp(join(root, 'noeros-neo-session-'))
   const cleanup = async (): Promise<void> => {
     if (persistent) return
     const actual = await realpath(data).catch(() => undefined)
@@ -528,7 +528,7 @@ async function launchNeo(
     await cleanup().catch(() => {})
     // Chromium returns 21 when it cannot acquire the workspace profile lock.
     if (persistent && error instanceof Error && /ProcessSingleton|profile.*in use|existing browser session|\bexitCode=21\b/i.test(error.message)) {
-      throw new Error('Neo could not acquire the workspace browser profile lock. If it is open in another Z1 session, close it there before retrying. Otherwise check access to the workspace profile directory.', { cause: error })
+      throw new Error('Neo could not acquire the workspace browser profile lock. If it is open in another Noeros session, close it there before retrying. Otherwise check access to the workspace profile directory.', { cause: error })
     }
     throw error
   }
@@ -583,7 +583,7 @@ export class BrowserSession {
       throw new Error('The browser is under the user’s control until the handoff ends.')
     }
     if (command.action === 'handoff') {
-      if (confirmHandoff === undefined) throw new Error('Browser handoff requires the main interactive Z1 chat. Ask the user or return the sign-in URL to the main agent.')
+      if (confirmHandoff === undefined) throw new Error('Browser handoff requires the main interactive Noeros chat. Ask the user or return the sign-in URL to the main agent.')
       if (caller !== undefined && this.#cancelledHandoffTurn === caller) {
         throw new Error('The browser handoff was cancelled during this turn. Wait for the user before trying again.')
       }

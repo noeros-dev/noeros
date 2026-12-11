@@ -65,6 +65,7 @@ const VERBS: Readonly<Record<string, string>> = {
   'plan.write': 'Plan write',
   'task.update': 'Task',
   'task.remove': 'Task drop',
+  checkpoint: 'Checkpoint',
   subagent: 'Subagent',
   'process.start': 'Start',
   'process.run': 'Run',
@@ -204,6 +205,7 @@ const FIELDS: Readonly<Record<string, (record: Record<string, unknown>) => strin
     return changed === undefined ? id : `${id} → ${changed}`
   },
   'task.remove': (record) => asText(record['id']),
+  checkpoint: (record) => asText(record['action']),
   'plan.write': (record) => {
     const tasks = record['tasks']
     if (Array.isArray(tasks)) return `+${String(tasks.length)} ${tasks.length === 1 ? 'task' : 'tasks'}`

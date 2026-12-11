@@ -3,6 +3,7 @@ runs.db*
 modules/
 proposals/
 # The workspace-local state a run writes (journal, spilled tool output).
+.noeros/
 .z1/
 *.log
 

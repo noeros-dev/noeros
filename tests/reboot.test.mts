@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import { parseRestartMessage, withReboot } from '../reboot.ts'
 import type { RunHandle } from '../sdk.ts'
 
@@ -45,18 +46,29 @@ assert.equal(await installing.tools.call('tool.install', { proposalId: 'test' })
 await assert.rejects(installing.tools.call('read', {}), /No additional tool/)
 assert.match((await installing.llm.chat(request)).message.content, /Restarting/)
 assert.equal(modelCalls, 1)
-assert.deepEqual(parseRestartMessage({ type: 'z1.reboot', sessionId: 's_20261201T153040-3e861a' }), {
-  type: 'z1.reboot', sessionId: 's_20261201T153040-3e861a',
+assert.deepEqual(parseRestartMessage({ type: 'noeros.reboot', sessionId: 's_20261201T153040-3e861a' }), {
+  type: 'noeros.reboot', sessionId: 's_20261201T153040-3e861a',
 })
-assert.equal(parseRestartMessage({ type: 'z1.reboot', sessionId: '../other' }), undefined)
+assert.equal(parseRestartMessage({ type: 'noeros.reboot', sessionId: '../other' }), undefined)
 const resumeRunId = 'run_a2cc5627-8fcb-45b2-afc9-eabe5046c037'
-const autoResume = { type: 'z1.reboot', sessionId: 's_20261201T153040-3e861a', resumeRunId }
+assert.deepEqual(parseRestartMessage({ type: 'z1.reboot' }), { type: 'noeros.reboot' })
+
+const autoResume = { type: 'noeros.reboot', sessionId: 's_20261201T153040-3e861a', resumeRunId }
 assert.deepEqual(parseRestartMessage(autoResume), autoResume)
 assert.deepEqual(parseRestartMessage({ ...autoResume, resumeRequested: true }), { ...autoResume, resumeRequested: true })
-assert.deepEqual(parseRestartMessage({ type: 'z1.reboot', resumeRequested: true }), {
-  type: 'z1.reboot', resumeRequested: true,
+assert.deepEqual(parseRestartMessage({ type: 'noeros.reboot', resumeRequested: true }), {
+  type: 'noeros.reboot', resumeRequested: true,
 })
 assert.equal(parseRestartMessage({ ...autoResume, resumeRequested: 'true' }), undefined)
-assert.equal(parseRestartMessage({ type: 'z1.reboot', resumeRunId }), undefined)
+assert.equal(parseRestartMessage({ type: 'noeros.reboot', resumeRunId }), undefined)
 assert.equal(parseRestartMessage({ ...autoResume, resumeRunId: true }), undefined)
 assert.equal(parseRestartMessage({ ...autoResume, resumeRunId: '../other' }), undefined)
+const checkpoint = { type: 'noeros.reboot', checkpointWorkspace: resolve('branch'), checkpointResume: true }
+assert.deepEqual(parseRestartMessage(checkpoint), checkpoint)
+assert.equal(parseRestartMessage({ ...checkpoint, checkpointWorkspace: '../branch' }), undefined)
+assert.equal(parseRestartMessage({ ...checkpoint, sessionId: autoResume.sessionId }), undefined)
+assert.equal(parseRestartMessage({ type: 'noeros.reboot', checkpointResume: true }), undefined)
+assert.deepEqual(parseRestartMessage({ ...autoResume, checkpointVisited: ['A'.repeat(40), 'a'.repeat(40)] }), {
+  ...autoResume, checkpointVisited: ['a'.repeat(40)],
+})
+assert.equal(parseRestartMessage({ ...autoResume, checkpointVisited: ['../branch'] }), undefined)

@@ -7,7 +7,7 @@
 # (tests/pty-run.py) and the plain path through a pipe.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CHAT="$(cd "$HERE/.." && pwd)/chat.ts"
 PTY="$HERE/pty-run.py"
@@ -34,7 +34,7 @@ git -C "$repo" init -q
 
 env_args=(
   "Z1_MODEL=mock/mock-1"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 # --- 1. a pipe has no screen: the commands must stay byte-free of escapes ----
@@ -152,7 +152,7 @@ else
   git -C "$failrepo" init -q
   printf 'hello\n/exit\n' | ( cd "$failrepo" && env "${env_args[@]}" \
     "Z1_DB=$tmp/fail-a.db" "Z1_TOOLS_FILE=$tmp/tools.json" "$TSX" "$CHAT" ) >/dev/null 2>&1
-  session="$(find "$failrepo/.z1/transcripts/sessions" -maxdepth 1 -mindepth 1 -type d | head -1)"
+  session="$(find "$failrepo/.noeros/transcripts/sessions" -maxdepth 1 -mindepth 1 -type d | head -1)"
   if [ -z "$session" ] || [ ! -f "$session/events.jsonl" ]; then
     echo "FAIL: the failing-store case could not create a session to protect" >&2
     exit 1

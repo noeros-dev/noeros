@@ -131,7 +131,7 @@ const windowScreenshot: ToolSchema = {
   name: screenshotName,
   description:
     'List Windows application window titles with no arguments, or capture one by title. ' +
-    'Supply the exact title or a unique fragment. The PNG is saved in .z1/screenshots and attached for a vision model. ' +
+    'Supply the exact title or a unique fragment. The PNG is saved in .noeros/screenshots and attached for a vision model. ' +
     'Captures only the selected window, even if another window is in front of it. ' +
     'A minimized window is briefly restored without taking focus. Changing the title will not resolve a capture error for the same window.',
   parameters: {
@@ -145,7 +145,7 @@ export const windowToolSchemas: readonly ToolSchema[] = process.platform === 'wi
 
 export async function screenshotDirectory(workspace: string): Promise<string> {
   let directory = await realpath(workspace)
-  for (const name of ['.z1', 'screenshots']) {
+  for (const name of ['.noeros', 'screenshots']) {
     directory = join(directory, name)
     await mkdir(directory, { recursive: true })
     if (!(await lstat(directory)).isDirectory()) {
@@ -198,7 +198,7 @@ export function withWindowScreenshot(options: {
         throw new Error('Windows returned an invalid screenshot.')
       }
       const filename = `window-${randomUUID()}.png`
-      const path = `.z1/screenshots/${filename}`
+      const path = `.noeros/screenshots/${filename}`
       const image = pngImage(result['png'], path)
       const directory = await screenshotDirectory(workspace)
       signal.throwIfAborted()

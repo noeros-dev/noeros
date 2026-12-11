@@ -4,25 +4,25 @@ Seventeen dependency-free checks: no test framework, no external network, nothin
 installed — and deliberately **not** a full CLI suite. The density pty case
 starts a loopback OpenAI-compatible server in `tests/fake-openai.py`.
 
-Prerequisites: `z1-sdk` at `~/Projects/z1-sdk` (or `Z1_SDK_REPO`), Node 24.9+,
+Prerequisites: `noeros-sdk` at `~/Projects/noeros-sdk` (or `Z1_SDK_REPO`), Node 24.9+,
 `git` for the session smoke, `python3` for the pty checks,
 and for the smokes an installed `com.z1.tools` in
-`${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}`.
+`${Z1_MODULES_DIR:-$HOME/.noeros/modules}`.
 
 From the repo root:
 ```bash
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/phrona-search.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/tool-state.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/tool-inventory.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/workspace-state.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/session-root.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/project-context.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/language.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/input.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/output.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/width.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/view.test.mts
-~/Projects/z1-sdk/node_modules/.bin/tsx tests/view-prefs.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/phrona-search.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/tool-state.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/tool-inventory.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/workspace-state.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/session-root.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/project-context.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/language.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/input.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/output.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/width.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/view.test.mts
+~/Projects/noeros-sdk/node_modules/.bin/tsx tests/view-prefs.test.mts
 tests/pipe-smoke.sh
 tests/session-smoke.sh
 tests/clear-wipe.sh
@@ -32,7 +32,7 @@ tests/view-picker.sh
 ```
 
 `session-root.test.mts`: the prompt's session root, resolved read-only.
-It defaults to `.z1/transcripts/`, with overrides and fallback handled by
+It defaults to `.noeros/transcripts/`, with overrides and fallback handled by
 the SDK. Resolution creates no directory and moves no old store.
 
 `project-context.test.mts`: the project's own rules in the system prompt. A repo
@@ -131,7 +131,7 @@ size guard (one line per fact, <260 words for 22 tools).
 
 `workspace-state.test.mts`: the own-state block — relative root inside the
 workspace, nested and outside roots, the per-project data-home fallback shown
-absolute, `.z1/` always present, and the session line staying ≤120 chars for
+absolute, `.noeros/` always present, and the session line staying ≤120 chars for
 long/Cyrillic names.
 
 `view-density.sh`: the real console through a pipe and a pty. It also checks that

@@ -2,7 +2,7 @@
  * The workspace plan, read-only: the tolerant reader, the derived order, and
  * every line `/plan` prints.
  *
- * `.z1/plan.json` is the agent's document (item 1). The console **reads** it and
+ * `.noeros/plan.json` is the agent's document (item 1). The console **reads** it and
  * never writes it: an edit here would be a second writer for a file whose whole
  * design is one writer plus one atomic swap, and the next `task.update` would
  * overwrite it without knowing it lost a race. So this module has no write path
@@ -26,7 +26,7 @@ import { join } from 'node:path'
 import { displayCells, fit } from './width.ts'
 
 /** The document's path relative to the workspace, as every message names it. */
-export const PLAN_PATH = '.z1/plan.json'
+export const PLAN_PATH = '.noeros/plan.json'
 
 /** The tool's own file cap: a bigger file is reported, never parsed. */
 export const MAX_PLAN_BYTES = 256 * 1024
@@ -159,7 +159,7 @@ const tooBig = (bytes: number): string =>
   `cannot read ${PLAN_PATH}: ${String(bytes)} bytes, over the ${String(MAX_PLAN_BYTES)}-byte cap`
 
 /**
- * ENOENT and ENOTDIR (`.z1` is a file) are both "there is no plan here", which
+ * ENOENT and ENOTDIR (`.noeros` is a file) are both "there is no plan here", which
  * is the normal state of a workspace the agent has not planned in. Anything else
  * carries its error code, because that is the whole message a reader needs.
  */
@@ -184,13 +184,13 @@ function describeVersion(version: unknown): string {
 }
 
 /**
- * Read `.z1/plan.json` from one workspace. Tolerant: a missing file, an
+ * Read `.noeros/plan.json` from one workspace. Tolerant: a missing file, an
  * unreadable one, a document that breaks the contract and an oversized one are
  * all values. The message it returns is one line, contains no part of the
  * document, and is what `/plan` prints after `plan · `.
  */
 export function readPlanFile(cwd: string): PlanFile {
-  const path = join(cwd, '.z1', 'plan.json')
+  const path = join(cwd, '.noeros', 'plan.json')
   // The cap is checked on the stat, before the read: a 300 MB file must be
   // refused, not allocated in full and only then refused.
   let size: number

@@ -1,8 +1,8 @@
 {
-  "name": "z1-cli",
+  "name": "noeros-cli",
   "private": true,
   "type": "module",
-  "description": "Local terminal UI for the z1 graph agent",
+  "description": "Local terminal UI for the Noeros agent",
   "license": "MIT",
   "scripts": {
     "build:phrona": "node native/phrona/build.mjs",

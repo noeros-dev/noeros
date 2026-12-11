@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * z1 launcher: resolve the SDK, pick the entry point, and hand the terminal to
+ * noeros launcher: resolve the SDK, pick the entry point, and hand the terminal to
  * tsx. The console (`chat.ts`) is the default; `tools` is the inventory command
  * and `logs` the per-function log command, both from this repository; the SDK
  * commands go to the SDK's own CLI.
@@ -12,14 +12,21 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseRestartMessage, REBOOT_EXIT_CODE } from './reboot.ts'
 
+// Translate public settings at the process boundary until the SDK uses the new names.
+for (const [key, value] of Object.entries(process.env)) {
+  if (key.startsWith('NOEROS_') && value !== undefined) {
+    process.env[`Z1_${key.slice('NOEROS_'.length)}`] = value
+  }
+}
+
 const here = dirname(fileURLToPath(import.meta.url))
-const sdk = resolve(process.env['Z1_SDK_REPO']?.trim() || join(here, '..', 'z1-sdk'))
+const sdk = resolve(process.env['Z1_SDK_REPO']?.trim() || join(here, '..', 'noeros-sdk'))
 const tsx = join(sdk, 'node_modules', 'tsx', 'dist', 'cli.mjs')
 const runtimeConfig = join(here, 'tsconfig.runtime.json')
 
 if (!existsSync(tsx)) {
-  console.error(`z1: z1-sdk is not installed or not built at ${sdk}`)
-  console.error('    set Z1_SDK_REPO to the z1-sdk root and run: pnpm install && pnpm -C z1 build')
+  console.error(`noeros: noeros-sdk is not installed or not built at ${sdk}`)
+  console.error('    set NOEROS_SDK_REPO to the noeros-sdk root and run: pnpm install && pnpm build')
   process.exit(1)
 }
 
@@ -42,16 +49,16 @@ const sdkCommands = new Set([
 ])
 
 /**
- * The z2q checkout, resolved the same way `sdk.ts` resolves it for `tool.create`:
- * `Z1_TOOL_SDK_PATH`, then a sibling `../z1-tool-sdk`, then one under the cwd.
- * `z1 tool …` runs that package's own CLI, so a proposal built by `tool.create`
+ * The Tool SDK checkout, resolved the same way `sdk.ts` resolves it for `tool.create`:
+ * `Z1_TOOL_SDK_PATH`, then a sibling `../noeros-tool-sdk`, then one under the cwd.
+ * `noeros tool …` runs that package's own CLI, so a proposal built by `tool.create`
  * can be installed from the same command the user already types.
  */
 const resolveToolSdk = () => {
   const candidates = []
   const explicit = process.env['Z1_TOOL_SDK_PATH']?.trim()
   if (explicit !== undefined && explicit !== '') candidates.push(explicit)
-  candidates.push(resolve(here, '..', 'z1-tool-sdk'), resolve(process.cwd(), 'z1-tool-sdk'))
+  candidates.push(resolve(here, '..', 'noeros-tool-sdk'), resolve(process.cwd(), 'noeros-tool-sdk'))
   for (const candidate of candidates) {
     if (existsSync(join(candidate, 'dist', 'cli.js'))) return candidate
   }
@@ -63,16 +70,16 @@ const first = args[0]
 
 let entry = join(here, 'chat.ts')
 let pass = args
-/** A plain node entry point, without tsx: the z2q CLI is already compiled. */
+/** A plain node entry point, without tsx: the Tool SDK CLI is already compiled. */
 let nodeEntry
 
 if (first === 'tool') {
-  // `z1 tool install <dir>` — the name every proposal's next step prints, so the
-  // console's own instruction works even though `z1-tool` is not on PATH.
+  // `noeros tool install <dir>` — the name every proposal's next step prints, so the
+  // console's own instruction works even though `noeros-tool` is not on PATH.
   const root = resolveToolSdk()
   if (root === undefined) {
-    console.error('z1: z2q is not installed or not built')
-    console.error('    set Z1_TOOL_SDK_PATH to the z1-tool-sdk root and run: npm run build')
+    console.error('noeros: noeros-tool-sdk is not installed or not built')
+    console.error('    set NOEROS_TOOL_SDK_PATH to the noeros-tool-sdk root and run: npm run build')
     process.exit(1)
   }
   nodeEntry = join(root, 'dist', 'cli.js')
@@ -93,9 +100,9 @@ if (first === 'tool') {
 } else if (first === 'ask') {
   pass = ['--once', args.slice(1).join(' ')]
 } else if (first !== undefined && sdkCommands.has(first)) {
-  entry = join(sdk, 'z1', 'apps', 'cli', 'src', 'bin.ts')
+  entry = join(sdk, 'noeros', 'apps', 'cli', 'src', 'bin.ts')
 } else if (first !== undefined && !first.startsWith('-')) {
-  // `z1 "prompt"` — one turn, no session, matching the console's --once mode.
+  // `noeros "prompt"` — one turn, no session, matching the console's --once mode.
   pass = ['--once', args.join(' ')]
 }
 
@@ -113,10 +120,16 @@ function launch(restart) {
   delete env.Z1_REOPEN_MODEL
   delete env.Z1_RESUME_RUN
   delete env.Z1_RESUME_REQUESTED
+  delete env.Z1_CHECKPOINT_WORKSPACE
+  delete env.Z1_CHECKPOINT_RESUME
+  delete env.Z1_CHECKPOINT_VISITED
   if (restart?.sessionId !== undefined) env.Z1_REOPEN_SESSION = restart.sessionId
   if (restart?.model !== undefined) env.Z1_REOPEN_MODEL = restart.model
   if (restart?.resumeRunId !== undefined) env.Z1_RESUME_RUN = restart.resumeRunId
   if (restart?.resumeRequested === true) env.Z1_RESUME_REQUESTED = '1'
+  if (restart?.checkpointWorkspace !== undefined) env.Z1_CHECKPOINT_WORKSPACE = restart.checkpointWorkspace
+  if (restart?.checkpointResume === true) env.Z1_CHECKPOINT_RESUME = '1'
+  if (restart?.checkpointVisited !== undefined) env.Z1_CHECKPOINT_VISITED = JSON.stringify(restart.checkpointVisited)
   const argv = interactive
     ? ['--import', pathToFileURL(join(dirname(tsx), 'loader.mjs')).href, entry, ...pass]
     : nodeEntry === undefined ? [tsx, '--tsconfig', runtimeConfig, entry, ...pass] : [nodeEntry, ...pass]
@@ -128,7 +141,7 @@ function launch(restart) {
   let next
   if (interactive) child.on('message', (message) => { next ??= parseRestartMessage(message) })
   child.on('error', (error) => {
-    console.error(`z1: ${error.message}`)
+    console.error(`noeros: ${error.message}`)
     process.exitCode = 1
   })
   child.on('close', (code) => {

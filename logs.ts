@@ -1,5 +1,5 @@
 /**
- * `z1 logs` - read the per-function logs of a turn.
+ * `noeros logs` - read the per-function logs of a turn.
  *
  * The logging itself lives where the events are: `run-log.ts` writes one file
  * per graph node (one file per function) while a turn runs, and `chat.ts` hands
@@ -7,15 +7,15 @@
  * one thing the writer deliberately refuses to do: deleting logs, which is a
  * decision about the user's disk and never something a running turn should make.
  *
- *   z1 logs                     the turns that have logs, newest first
- *   z1 logs --last              all files of the newest turn, in name order
- *   z1 logs <run|dir>           all files of one turn
- *   z1 logs <run> <file>        one file: text of its events, or the raw JSONL with -v
- *   z1 logs follow [run]        keep printing new events until interrupted
- *   z1 logs open                the log directory, in the file manager
- *   z1 logs prune [--keep N]    delete old turn directories
+ *   noeros logs                     the turns that have logs, newest first
+ *   noeros logs --last              all files of the newest turn, in name order
+ *   noeros logs <run|dir>           all files of one turn
+ *   noeros logs <run> <file>        one file: text of its events, or the raw JSONL with -v
+ *   noeros logs follow [run]        keep printing new events until interrupted
+ *   noeros logs open                the log directory, in the file manager
+ *   noeros logs prune [--keep N]    delete old turn directories
  *
- * Where the files are (see `turnLogDir`): `Z1_LOG_DIR`, else `.z1/logs/` under
+ * Where the files are (see `turnLogDir`): `Z1_LOG_DIR`, else `.noeros/logs/` under
  * this workspace, so the logs of one project never mix with another's.
  *
  * Exit status is 2 for a usage error and 1 for a lookup or filesystem failure,
@@ -40,23 +40,25 @@ import { argv, stdout } from 'node:process'
 const logsRoot = (cwd: string, env: Record<string, string | undefined>): string => {
   const override = (env['Z1_LOG_DIR'] ?? '').trim()
   if (override !== '') return isAbsolute(override) ? override : resolve(cwd, override)
-  return join(resolve(cwd), '.z1', 'logs')
+  const current = join(resolve(cwd), '.noeros', 'logs')
+  const legacy = join(resolve(cwd), '.z1', 'logs')
+  return !existsSync(current) && existsSync(legacy) ? legacy : current
 }
 
-const usage = `z1 logs - the per-function logs of a turn
+const usage = `noeros logs - the per-function logs of a turn
 
-  z1 logs                     list the turns that have logs (newest first)
-  z1 logs <turn|dir>          every file of one turn, one readable line per event
-  z1 logs <turn> <file>       one file, as written (JSON lines)
-  z1 logs --last              every file of the newest turn
-  z1 logs --verbose           the raw JSON lines instead of readable ones
-  z1 logs --lines <turn>      the same files, one compact line per event
-  z1 logs follow [turn]       print new events as they are written
-  z1 logs open                open the log directory
-  z1 logs prune [--keep N]    delete all but the newest N turns (default 10, 0 = all)
-  z1 logs clear               delete every log of this workspace
+  noeros logs                     list the turns that have logs (newest first)
+  noeros logs <turn|dir>          every file of one turn, one readable line per event
+  noeros logs <turn> <file>       one file, as written (JSON lines)
+  noeros logs --last              every file of the newest turn
+  noeros logs --verbose           the raw JSON lines instead of readable ones
+  noeros logs --lines <turn>      the same files, one compact line per event
+  noeros logs follow [turn]       print new events as they are written
+  noeros logs open                open the log directory
+  noeros logs prune [--keep N]    delete all but the newest N turns (default 10, 0 = all)
+  noeros logs clear               delete every log of this workspace
 
-The directory is Z1_LOG_DIR when set, otherwise .z1/logs/ in this workspace.
+The directory is Z1_LOG_DIR when set, otherwise .noeros/logs/ in this workspace.
 Set Z1_TURN_LOGS=off to stop a session from writing logs at all.`
 
 const fail = (code: number, message: string): never => {
@@ -124,10 +126,10 @@ const resolveTurn = (root: string, reference: string): string => {
     const matches = turns(root).filter(dir => basename(dir).startsWith(reference))
     if (matches.length === 1) return matches[0]!
     if (matches.length > 1) {
-      fail(2, `z1 logs: "${reference}" is ambiguous (${String(matches.length)} turns); give more characters`)
+      fail(2, `noeros logs: "${reference}" is ambiguous (${String(matches.length)} turns); give more characters`)
     }
   }
-  fail(1, `z1 logs: no logs for "${reference}" in ${root}`)
+  fail(1, `noeros logs: no logs for "${reference}" in ${root}`)
 }
 
 /** One compact event line: what happened, to which node, and when. */
@@ -167,7 +169,7 @@ const showFile = (file: string, keepRaw: boolean): void => {
 const showTurn = (dir: string, keepRaw: boolean): void => {
   const files = logFiles(dir)
   if (files.length === 0) {
-    fail(1, `z1 logs: ${dir} has no .log files`)
+    fail(1, `noeros logs: ${dir} has no .log files`)
   }
   let first = true
   for (const file of files) {
@@ -183,7 +185,7 @@ const showTurn = (dir: string, keepRaw: boolean): void => {
 /** The same turn, one compact line per event: what happened, where, when. */
 const showTurnLines = (dir: string): void => {
   const files = logFiles(dir)
-  if (files.length === 0) fail(1, `z1 logs: ${dir} has no .log files`)
+  if (files.length === 0) fail(1, `noeros logs: ${dir} has no .log files`)
   for (const file of files) {
     stdout.write(`\n== ${basename(file)} ==\n`)
     for (const line of readFileSync(file, 'utf8').split('\n')) {
@@ -199,8 +201,8 @@ const showTurnLines = (dir: string): void => {
  */
 const follow = (root: string, reference: string | undefined): void => {
   const dir = reference === undefined ? turns(root)[0] : resolveTurn(root, reference)
-  if (dir === undefined) fail(1, `z1 logs: no turns logged yet in ${root}`)
-  stdout.write(`z1 logs: following ${dir} (Ctrl-C to stop)\n`)
+  if (dir === undefined) fail(1, `noeros logs: no turns logged yet in ${root}`)
+  stdout.write(`noeros logs: following ${dir} (Ctrl-C to stop)\n`)
   const writers = new Map<string, string>()
   const pending = new Map<string, string>()
 
@@ -239,9 +241,9 @@ const follow = (root: string, reference: string | undefined): void => {
   setInterval(pump, 500)
 }
 
-/** `z1 logs open`: hand the directory to the platform's file manager. */
+/** `noeros logs open`: hand the directory to the platform's file manager. */
 const open = (root: string): void => {
-  if (!existsSync(root)) fail(1, `z1 logs: nothing logged yet (${root})`)
+  if (!existsSync(root)) fail(1, `noeros logs: nothing logged yet (${root})`)
   const [command, args] =
     process.platform === 'win32'
       ? ['explorer', [root]]
@@ -250,19 +252,19 @@ const open = (root: string): void => {
         : ['xdg-open', [root]]
   const child = spawn(command, args, { detached: true, stdio: 'ignore' })
   child.on('error', error => {
-    console.error(`z1 logs: ${error.message}`)
+    console.error(`noeros logs: ${error.message}`)
     process.exitCode = 1
   })
   child.unref()
   stdout.write(`${root}\n`)
 }
 
-/** `z1 logs prune --keep N`: the newest N survive, the rest are deleted. */
+/** `noeros logs prune --keep N`: the newest N survive, the rest are deleted. */
 const prune = (root: string, keep: number): void => {
   const all = turns(root)
   const doomed = all.slice(keep)
   for (const dir of doomed) rmSync(dir, { recursive: true, force: true })
-  stdout.write(`z1 logs: kept ${String(all.length - doomed.length)}, removed ${String(doomed.length)} of ${String(all.length)}\n`)
+  stdout.write(`noeros logs: kept ${String(all.length - doomed.length)}, removed ${String(doomed.length)} of ${String(all.length)}\n`)
 }
 
 export const runLogMain = (): void => {
@@ -277,7 +279,7 @@ export const runLogMain = (): void => {
   if (args.length === 0) {
     const all = turns(root)
     if (all.length === 0) {
-      stdout.write(`z1 logs: nothing logged yet\n  directory: ${root}\n  a session launched from this workspace writes here (Z1_LOG_DIR overrides; Z1_TURN_LOGS=off disables)\n`)
+      stdout.write(`noeros logs: nothing logged yet\n  directory: ${root}\n  a session launched from this workspace writes here (Z1_LOG_DIR overrides; Z1_TURN_LOGS=off disables)\n`)
       return
     }
     stdout.write(`${root}\n`)
@@ -286,7 +288,7 @@ export const runLogMain = (): void => {
       const size = files.reduce((total, file) => total + statSync(file).size, 0)
       stdout.write(`  ${basename(dir)}\t${String(files.length)} files\t${bytes(size)}\t${statSync(dir).mtime.toISOString()}\n`)
     }
-    stdout.write(`\n  z1 logs --last · z1 logs follow · z1 logs <turn> <file>\n`)
+    stdout.write(`\n  noeros logs --last · noeros logs follow · noeros logs <turn> <file>\n`)
     return
   }
 
@@ -315,14 +317,14 @@ export const runLogMain = (): void => {
     case 'clear': {
       const all = turns(root)
       for (const dir of all) rmSync(dir, { recursive: true, force: true })
-      stdout.write(`z1 logs: cleared ${String(all.length)} turns under ${root}\n`)
+      stdout.write(`noeros logs: cleared ${String(all.length)} turns under ${root}\n`)
       return
     }
     case 'prune': {
       const at = args.findIndex(arg => arg === '--keep')
       const raw = at === -1 ? '10' : (args[at + 1] ?? '')
       const keep = Number(raw)
-      if (!Number.isInteger(keep) || keep < 0) fail(2, `z1 logs: --keep needs a whole number, not "${raw}"`)
+      if (!Number.isInteger(keep) || keep < 0) fail(2, `noeros logs: --keep needs a whole number, not "${raw}"`)
       prune(root, keep)
       return
     }
@@ -336,7 +338,7 @@ export const runLogMain = (): void => {
 
   if (last) {
     const newest = turns(root)[0]
-    if (newest === undefined) fail(1, `z1 logs: nothing logged yet in ${root}`)
+    if (newest === undefined) fail(1, `noeros logs: nothing logged yet in ${root}`)
     if (asLines) showTurnLines(newest)
     else showTurn(newest, verbose)
     return
@@ -354,14 +356,14 @@ export const runLogMain = (): void => {
     files.find(file => basename(file) === wanted) ??
     files.find(file => basename(file).replace(/\.log$/i, '') === wanted.replace(/\.log$/i, ''))
   if (match === undefined) {
-    fail(2, `z1 logs: ${basename(turn)} has no file "${wanted}"\n  files: ${files.map(file => basename(file)).join(', ')}`)
+    fail(2, `noeros logs: ${basename(turn)} has no file "${wanted}"\n  files: ${files.map(file => basename(file)).join(', ')}`)
   }
   showFile(match, true)
 }
 
 // A log reader must never leave the user without an explanation.
 process.on('uncaughtException', error => {
-  console.error(`z1 logs: ${error instanceof Error ? error.message : String(error)}`)
+  console.error(`noeros logs: ${error instanceof Error ? error.message : String(error)}`)
   process.exitCode = 1
 })
 

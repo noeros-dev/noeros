@@ -4,7 +4,7 @@
 # create a session. Nothing here touches the real config, DB or sessions.
 set -u -o pipefail
 
-TSX="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}/node_modules/.bin/tsx"
+TSX="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}/node_modules/.bin/tsx"
 CHAT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/chat.ts"
 
 if [ ! -x "$TSX" ]; then
@@ -23,7 +23,7 @@ env_args=(
   "Z1_MODEL=mock/mock-1"
   "Z1_PINNED=off"
   "Z1_TRAY=off"
-  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.local/share/z1/modules}"
+  "Z1_MODULES_DIR=${Z1_MODULES_DIR:-$HOME/.noeros/modules}"
 )
 
 run_chat() {
@@ -41,13 +41,13 @@ mkdir -p "$repo"
 git -C "$repo" init -q
 
 # One turn creates the session file; the repository must stay clean because
-# the store adds .z1/transcripts/ to .git/info/exclude.
+# the store adds .noeros/transcripts/ to .git/info/exclude.
 run_chat "$repo" "$tmp/runs-a.db" $'hello\n/exit\n' >"$tmp/a.out" 2>"$tmp/a.err" || {
   echo "FAIL: first session run exited non-zero" >&2
   sed -n '1,20p' "$tmp/a.err" >&2
   exit 1
 }
-if ! find "$repo/.z1/transcripts/sessions" -name events.jsonl -print -quit | grep -q .; then
+if ! find "$repo/.noeros/transcripts/sessions" -name events.jsonl -print -quit | grep -q .; then
   echo "FAIL: no session was saved" >&2
   exit 1
 fi
@@ -71,7 +71,7 @@ fi
 
 python3 - "$repo" <<'PY'
 import glob, json, sys
-metas = glob.glob(sys.argv[1] + '/.z1/transcripts/sessions/*/meta.json')
+metas = glob.glob(sys.argv[1] + '/.noeros/transcripts/sessions/*/meta.json')
 if len(metas) != 1:
     raise SystemExit(f'expected one session, found {len(metas)}')
 meta = json.load(open(metas[0]))
@@ -90,7 +90,7 @@ fi
 # its name, and only the turns may go.
 python3 - "$repo" "$tmp/before.json" <<'PY'
 import glob, json, sys
-metas = glob.glob(sys.argv[1] + '/.z1/transcripts/sessions/*/meta.json')
+metas = glob.glob(sys.argv[1] + '/.noeros/transcripts/sessions/*/meta.json')
 meta = json.load(open(metas[0]))
 json.dump({'id': meta['id'], 'name': meta['name']}, open(sys.argv[2], 'w'))
 PY
@@ -112,7 +112,7 @@ done
 python3 - "$repo" "$tmp/before.json" <<'PY'
 import glob, json, os, sys
 before = json.load(open(sys.argv[2]))
-metas = glob.glob(sys.argv[1] + '/.z1/transcripts/sessions/*/meta.json')
+metas = glob.glob(sys.argv[1] + '/.noeros/transcripts/sessions/*/meta.json')
 if len(metas) != 1:
     raise SystemExit(f'after /clear expected one session, found {len(metas)}')
 meta = json.load(open(metas[0]))
@@ -141,7 +141,7 @@ run_chat "$repo" "$tmp/runs-e.db" $'/sessions 1\nthird\n/exit\n' >"$tmp/e.out" 2
 python3 - "$repo" "$tmp/before.json" <<'PY'
 import glob, json, sys
 before = json.load(open(sys.argv[2]))
-metas = glob.glob(sys.argv[1] + '/.z1/transcripts/sessions/*/meta.json')
+metas = glob.glob(sys.argv[1] + '/.noeros/transcripts/sessions/*/meta.json')
 if len(metas) != 1:
     raise SystemExit(f'after post-clear prompt expected one session, found {len(metas)}')
 meta = json.load(open(metas[0]))
@@ -164,7 +164,7 @@ python3 - "$repo" "$tmp/before.json" "$prompt" <<'PY'
 import glob, json, re, sys
 before = json.load(open(sys.argv[2]))
 prompt = sys.argv[3]
-metas = glob.glob(sys.argv[1] + '/.z1/transcripts/sessions/*/meta.json')
+metas = glob.glob(sys.argv[1] + '/.noeros/transcripts/sessions/*/meta.json')
 if len(metas) != 2:
     raise SystemExit(f'after /new expected two sessions, found {len(metas)}')
 rows = [json.load(open(path)) for path in metas]
@@ -198,9 +198,9 @@ if ! grep -q 'already empty' "$tmp/g.out"; then
   sed -n '1,30p' "$tmp/g.out" >&2
   exit 1
 fi
-if [ -d "$empty/.z1/transcripts/sessions" ] && find "$empty/.z1/transcripts/sessions" -name meta.json -print -quit | grep -q .; then
+if [ -d "$empty/.noeros/transcripts/sessions" ] && find "$empty/.noeros/transcripts/sessions" -name meta.json -print -quit | grep -q .; then
   echo "FAIL: /clear with no session created a session directory" >&2
-  find "$empty/.z1/transcripts/sessions" -name meta.json >&2
+  find "$empty/.noeros/transcripts/sessions" -name meta.json >&2
   exit 1
 fi
 
@@ -211,7 +211,7 @@ fi
 # timed from a shell, so the guard is driven directly with saveTurn's own calls:
 # append at the generation the handle was read at, clear from "the other
 # process", then re-offer the stale transcript.
-SDK="${Z1_SDK_REPO:-$HOME/Projects/z1-sdk}"
+SDK="${Z1_SDK_REPO:-$HOME/Projects/noeros-sdk}"
 guard="$tmp/guard"
 mkdir -p "$guard"
 git -C "$guard" init -q
@@ -219,7 +219,7 @@ cat >"$tmp/generation-guard.mts" <<MTS
 import {
   SessionClearedError,
   createSessionStore,
-} from '$SDK/z1/packages/session/src/index.ts'
+} from '$SDK/noeros/packages/session/src/index.ts'
 
 const cwd = process.argv[2]
 if (cwd === undefined) throw new Error('usage: generation-guard.mts <cwd>')
@@ -298,7 +298,7 @@ once="$tmp/once"
 mkdir -p "$once"
 git -C "$once" init -q
 run_once "$once" "$tmp/runs-c.db" >/dev/null 2>&1 || true
-if [ -e "$once/.z1/transcripts" ] || [ -e "$once/z1" ]; then
+if [ -e "$once/.noeros/transcripts" ] || [ -e "$once/z1" ]; then
   echo "FAIL: --once created a transcript store" >&2
   exit 1
 fi

@@ -25,7 +25,7 @@
  *   run instead of retrying on every event;
  * - it is switched off per environment. `Z1_TURN_LOGS=off` skips writing
  *   entirely, and the location follows `Z1_LOG_DIR`, then the workspace's
- *   `.z1/logs/`, then the system temp directory, so a read-only workspace still
+ *   `.noeros/logs/`, then the system temp directory, so a read-only workspace still
  *   logs somewhere.
  *
  * Payloads are written in full: this is a diagnostic file on the user's own
@@ -94,13 +94,13 @@ export interface TurnLogger {
 }
 
 /** The system-temp location, the last resort for an unwritable workspace. */
-const tempDir = (runId: string): string => join(tmpdir(), 'z1-logs', runId)
+const tempDir = (runId: string): string => join(tmpdir(), 'noeros-logs', runId)
 
 /**
  * Where this turn's per-function directory goes.
  *
- * `Z1_LOG_DIR` names it outright; otherwise `.z1/logs/` under the workspace
- * keeps z1's own state in z1's own directory, which is exactly where the
+ * `Z1_LOG_DIR` names it outright; otherwise `.noeros/logs/` under the workspace
+ * keeps Noeros’s own state in Noeros’s own directory, which is exactly where the
  * prompt already tells the model not to look for project content.
  */
 export const turnLogDir = (options: {
@@ -111,7 +111,7 @@ export const turnLogDir = (options: {
   const env = options.env ?? process.env
   const override = (env['Z1_LOG_DIR'] ?? '').trim()
   if (override !== '') return resolve(override, options.runId)
-  return join(resolve(options.cwd), '.z1', 'logs', options.runId)
+  return join(resolve(options.cwd), '.noeros', 'logs', options.runId)
 }
 
 /**

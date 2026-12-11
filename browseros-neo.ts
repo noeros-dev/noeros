@@ -85,7 +85,7 @@ async function installBrowser(signal: AbortSignal): Promise<string> {
     try {
       await rename(browser, installation)
     } catch (error) {
-      // Another Z1 process may have completed the same installation first.
+      // Another Noeros process may have completed the same installation first.
       if (!await hasBrowser(executable)) throw error
     }
     return executable
